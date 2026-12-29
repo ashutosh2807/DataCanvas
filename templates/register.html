@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "public_base.html" %}
 
 {% block title %}Create account · QueryCanvas{% endblock %}
 
@@ -10,8 +10,8 @@
             <p class="auth-stage-note">Create an account to save SQL files and diagrams to your workspace Drive and pick up where you left off.</p>
             <ul class="auth-points">
                 <li>Workspace Drive with quota and history</li>
-                <li>Procedure workbench and data desk</li>
-                <li>Read-only analysis, always</li>
+                <li>Team tools according to your access</li>
+                <li>SQL diagrams without running your query</li>
             </ul>
             <div class="auth-flow">
                 <span class="auth-flow-node">paste</span><span class="auth-flow-link"></span>
@@ -23,8 +23,8 @@
             <div class="auth-card">
                 <h1>Create your account</h1>
                 <p class="auth-lede">Save SQL files and diagrams to your workspace Drive.</p>
-                <form method="POST" action="/register">
-                    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+                <form method="POST" action="{% url 'register' %}">
+                    {% csrf_token %}
                     {{ form.non_field_errors }}
                     <label for="username">Username</label>
                     {{ form.username }}
@@ -34,7 +34,7 @@
                     {{ form.password.errors }}
                     <button class="button" type="submit">Create account <span aria-hidden="true">→</span></button>
                 </form>
-                <p class="auth-alt">Already registered? <a href="/login">Sign in</a></p>
+                <p class="auth-alt">Already registered? <a href="{% url 'login' %}">Sign in</a></p>
             </div>
             <p class="auth-back"><a href="{% url 'home' %}">← Back to the overview</a></p>
         </div>

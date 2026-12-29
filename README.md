@@ -1,21 +1,23 @@
 # QueryCanvas
 
-QueryCanvas is a Django application for exploring SQL as interactive diagrams. Workbench parses submitted SQL locally. Its optional Oracle lookup reads table and column metadata from the database catalog.
+QueryCanvas is a Django application for exploring SQL as interactive diagrams. Workbench parses submitted SQL on the configured Django server. Its optional Oracle lookup reads table and column metadata from the database catalog.
 
 ## Interface
 
-The visual layer lives in `static/brand.css` with supporting animation in `static/brand.js`. It upgrades the shared shell (sticky glass header, gradient buttons, scroll-reveal motion, global footer) on top of the original stylesheet, without changing any DOM structure the application JavaScript depends on. Typography uses Manrope for interface text and DM Mono for code and labels, loaded from Google Fonts with a non-blocking pattern and system-font fallbacks when offline. The landing page, sign-in and registration screens, and the phase previews were redesigned around this layer, and the four color themes (Forest, Navy, Dusty Purple, Midnight) all style the new components. Remove `brand.css` and `brand.js` from `templates/base.html` to return to the original presentation.
+The landing page, sign-in, registration and public previews use `templates/public_base.html`, `static/brand.css` and `static/brand.js`. Fonts resolve locally. The interactive workspaces keep their compact header and full-height editors. All screens share the Forest, Navy, Dusty Purple and Midnight themes.
+
+See the [BI Reports guide](BI_REPORTS.md) for editable print layouts and workbook links.
 
 ## Run the application
 
-Use Python 3.12 or later and install the project dependencies:
+For a new local installation, use Python 3.12 or later and Node.js. Copy `.env.example` to `.env` if you do not have a configuration. Generate a private `SECRET_KEY` with `python -c "import secrets; print(secrets.token_urlsafe(48))"` and set `DEBUG=true` only for local development. Keep the same key for the web and worker processes. Keep local account files, real SQL and recovery data out of Git.
 
 ```powershell
-python -m venv venv
-venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt -r requirements-etl.txt
 python manage.py migrate
-python manage.py import_legacy_users
+python manage.py createsuperuser
 python manage.py runserver
 ```
 
@@ -151,9 +153,9 @@ Flow Manager members can inspect workflows, dependencies, and run logs. Flow Man
 Install the Oracle, credential encryption, and Excel libraries in the same virtual environment as the web app and worker.
 
 ```powershell
-.\venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements-etl.txt
-.\venv\Scripts\python.exe manage.py migrate
-.\venv\Scripts\python.exe manage.py run_etl_worker
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements-etl.txt
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py run_etl_worker
 ```
 
 Run the ETL worker in a separate process from the Django server, using the same application database. One worker process runs both job pools concurrently. Optional `--workers` sets workflow and metadata slots (default 4) and `--data-workers` sets Data Desk transfer slots (default 3), so long exports leave workflow slots available. The SQLite database holds published definitions, the durable queues, report dates, logs, and the Oracle column metadata cache. Oracle performs the SQL operations. Keep the SQLite file on a local disk suitable for concurrent access. Set `ETL_ARTIFACT_ROOT` to a private directory with sufficient disk capacity when storing output files. Back it up with the application database.

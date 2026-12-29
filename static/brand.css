@@ -25,7 +25,7 @@
 :root[data-theme="dusty"]  { --brand-grad-b: #8a5fc0; --brand-grad-c: #c07d5f; }
 :root[data-theme="dark"]   { --brand-grad-b: #6f7fe8; --brand-grad-c: #37b39a; --hero-glow: 0 18px 50px rgba(0, 0, 0, .5); --card-hover-shadow: 0 22px 55px rgba(0, 0, 0, .55); }
 
-/* Global typography upgrade — Manrope everywhere, DM Mono for code/labels. */
+/* Only public pages load this sheet. Use locally available fonts. */
 body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 .site-header .brand,
 .hero-copy h1,
@@ -51,7 +51,7 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
    -------------------------------------------------------------------------- */
 .site-header {
     position: sticky; top: 0; z-index: 40;
-    height: 68px;
+    height: var(--workspace-header-height);
     background: color-mix(in srgb, var(--surface, #fff) 78%, transparent);
     -webkit-backdrop-filter: var(--header-blur);
     backdrop-filter: var(--header-blur);
@@ -216,8 +216,8 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 /* ---------------------------------------------------------------------------
    6. Auth split-screen
    -------------------------------------------------------------------------- */
-.auth-shell { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.auth-layout { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(420px, 1.1fr); min-height: calc(100vh - 68px); }
+.auth-shell, html[data-theme] .auth-shell { width:100%; max-width:none; margin:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; }
+.auth-layout { display:grid; grid-template-columns:minmax(340px, 1fr) minmax(420px, 1.1fr); min-height:calc(100dvh - var(--workspace-header-height)); }
 .auth-stage { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 26px; padding: 56px 54px; background:
     radial-gradient(60% 80% at 15% 12%, color-mix(in srgb, var(--brand-grad-b) 34%, transparent), transparent 65%),
     radial-gradient(52% 70% at 85% 88%, color-mix(in srgb, var(--brand-grad-c) 30%, transparent), transparent 62%),
@@ -227,7 +227,7 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .auth-stage > * { position: relative; z-index: 1; }
 .auth-quote { max-width: 420px; margin: 0; font: 700 clamp(26px, 2.6vw, 34px)/1.2 "Manrope", sans-serif; letter-spacing: -1px; }
 .auth-quote em { font-style: normal; background: linear-gradient(120deg, #fff, #bcd7ff 55%, #a5f0da); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-.auth-stage-note { max-width: 400px; margin: 0; color: rgba(255, 255, 255, .82); font-size: 14px; line-height: 1.75; }
+html .auth-shell .auth-stage p.auth-stage-note { max-width:400px; margin:0; color:#fff; font-size:15px; line-height:1.65; }
 .auth-points { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .auth-points li { display: flex; align-items: center; gap: 10px; color: rgba(255, 255, 255, .88); font-size: 13px; font-weight: 600; }
 .auth-points li::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(255, 255, 255, .18); }
@@ -245,7 +245,7 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .auth-card .button { margin-top: 24px; width: 100%; min-height: 48px; font-size: 14px; }
 .auth-card .auth-alt { margin: 22px 0 0; padding-top: 18px; border-top: 1px solid color-mix(in srgb, var(--line) 85%, transparent); text-align: center; color: var(--muted); font-size: 13px; }
 .auth-card .auth-alt a { color: var(--blue); font-weight: 700; }
-.auth-back { margin-top: 18px; color: var(--muted); font-size: 12px; }
+.auth-panel .auth-back { margin:18px 0 0; color:var(--muted); font-size:12px; }
 .auth-back a { color: color-mix(in srgb, var(--ink) 75%, var(--muted)); font-weight: 700; }
 .auth-back a:hover { color: var(--blue); }
 
@@ -253,7 +253,6 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .auth-card ul { margin: 6px 0 0; padding: 0; list-style: none; }
 .auth-card ul li { margin: 4px 0 0; color: #b34a3f; font-size: 12px; font-weight: 600; }
 .auth-card .errorlist { margin: 4px 0 10px; }
-.auth-card p { margin: 6px 0 12px; color: #b34a3f; font-size: 12px; font-weight: 600; }
 
 /* ---------------------------------------------------------------------------
    7. Workbench + report polish (visual only — no structural changes)
@@ -315,7 +314,9 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 [data-theme="dark"] .auth-card { background: var(--surface); box-shadow: 0 24px 60px rgba(0, 0, 0, .5); }
 [data-theme="dark"] .cta-inner { box-shadow: 0 30px 70px rgba(0, 0, 0, .6); }
 [data-theme="dark"] .site-footer { background: color-mix(in srgb, var(--surface) 45%, transparent); }
-[data-theme="dark"] .auth-card ul li, [data-theme="dark"] .auth-card p:only-of-type { color: #e58e85; }
+[data-theme="dark"] .auth-card ul li { color: #ffada3; }
+[data-theme="dark"] .auth-stage { --brand-grad-a:#193d6d; --brand-grad-b:#34488b; }
+[data-theme="dark"] .auth-card .button { background:#305cb4; color:white; }
 
 /* ---------------------------------------------------------------------------
    10. Responsive
@@ -324,10 +325,11 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
     .landing-stats, .steps-grid { grid-template-columns: 1fr; gap: 14px; }
     .footer-grid { grid-template-columns: 1fr 1fr; }
     .feature-row { grid-template-columns: 1fr; padding: 30px 24px 0; }
-    .auth-layout { grid-template-columns: 1fr; }
-    .auth-stage { padding: 44px 28px; min-height: auto; gap: 18px; }
+    .auth-layout { grid-template-columns:minmax(0,1fr); }
+    .auth-stage { display:none; }
     .auth-flow { display: none; }
-    .auth-panel { padding: 44px 24px; }
+    .auth-panel { padding: 24px 16px; min-width:0; }
+    .auth-card { padding:24px 20px; }
     .cta-inner { padding: 44px 30px; }
 }
 @media (max-width: 760px) {

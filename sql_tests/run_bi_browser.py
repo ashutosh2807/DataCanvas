@@ -15,6 +15,8 @@ from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 
 class Server(ThreadingMixIn, WSGIServer):
+    # Chrome opens many connections for independent styles and scripts.
+    request_queue_size = 64
     # Join request threads before removing the temporary database on Windows.
     daemon_threads = False
 
@@ -38,6 +40,7 @@ def main():
     suite.add_argument("--studio", action="store_true", help="Test the four layers with a large synthetic ledger")
     suite.add_argument("--design", action="store_true", help="Test multipage authoring and inline editing")
     suite.add_argument("--layouts", action="store_true", help="Test reusable layouts and grouped headings")
+    suite.add_argument("--shell", action="store_true", help="Test public pages, sign-in and workspace navigation")
     suite.add_argument("--data", action="store_true", help="Test source tracing and visual relationships")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="querycanvas-bi-browser-") as directory:
@@ -113,6 +116,7 @@ def main():
                 worker.start()
             try:
                 test = ("browser_bi_studio.test.cjs" if args.studio else
+                        "browser_workspace_shell.test.cjs" if args.shell else
                         "browser_bi_layouts.test.cjs" if args.layouts else
                         "browser_bi_data.test.cjs" if args.data else
                         "browser_bi_design.test.cjs" if args.design else "browser_bi.test.cjs")

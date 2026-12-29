@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block page_styles %}
+<link rel="stylesheet" href="{% static 'brand.css' %}?v=2">
+<script src="{% static 'brand.js' %}?v=2" defer></script>
+{% endblock %}
+
+{% block page_footer %}
+<footer class="site-footer">
+    <div class="footer-grid">
+        <div class="footer-brand">
+            <a class="brand workspace-brand" href="{% url 'home' %}" aria-label="QueryCanvas home">
+                <span class="workspace-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span>Query<span class="brand-light">Canvas</span></span>
+            </a>
+            <p>Explore joins, subqueries and column lineage without running the SQL in Workbench.</p>
+        </div>
+        <div class="footer-col">
+            <h3>Product</h3>
+            <ul>
+                <li><a href="{% url 'dashboard' %}">SQL Workbench</a></li>
+                <li><a href="{% url 'manual_diagram' %}">Diagram Designer</a></li>
+                <li><a href="{% url 'workflow_preview' %}">Flow Manager</a></li>
+                <li><a href="{% url 'bi_reports_preview' %}">BI Reports</a></li>
+            </ul>
+        </div>
+        <div class="footer-col">
+            <h3>Account</h3>
+            <ul>
+                {% if user.is_authenticated %}
+                    <li><a href="{% url 'dashboard' %}">Your workspace</a></li>
+                    <li><a href="{% url 'drive:index' %}">Drive files</a></li>
+                {% else %}
+                    <li><a href="{% url 'login' %}">Sign in</a></li>
+                    <li><a href="{% url 'register' %}">Create account</a></li>
+                {% endif %}
+                <li><a href="https://github.com/ashutosh2807/Query-Canvas-Oracle-SQL-Explainer">GitHub repository ↗</a></li>
+            </ul>
+        </div>
+    </div>
+    <div class="footer-legal">
+        <span>© <span data-year>2026</span> QueryCanvas</span>
+        <span>SQL Workbench · Six dialects</span>
+    </div>
+</footer>
+{% endblock %}

@@ -45,19 +45,4 @@
         revealTargets.forEach((node) => node.classList.add("in"));
     }
 
-    /* Hero entrance: fade the copy and visual in on load. */
-    if (!reducedMotion) {
-        const heroCopy = document.querySelector(".hero-copy");
-        const heroVisual = document.querySelector(".hero-visual");
-        [heroCopy, heroVisual].forEach((node, index) => {
-            if (!node) return;
-            node.style.opacity = "0";
-            node.style.transform = "translateY(18px)";
-            node.style.transition = `opacity .8s cubic-bezier(.22,.8,.26,1) ${index * 0.12}s, transform .8s cubic-bezier(.22,.8,.26,1) ${index * 0.12}s`;
-            requestAnimationFrame(() => requestAnimationFrame(() => {
-                node.style.opacity = "1";
-                node.style.transform = "translateY(0)";
-            }));
-        });
-    }
 })();

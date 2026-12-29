@@ -78,6 +78,18 @@ class GuestWorkspaceTests(TestCase):
         user.save(update_fields=["is_staff"])
         self.assertEqual(self.client.get(admin_url).status_code, 200)
 
+    def test_public_presentation_stays_out_of_workspaces(self):
+        for route in ("home", "login", "register", "bi_reports_preview", "workflow_preview",
+                      "dashboard", "manual_diagram"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertEqual(response.status_code, 200)
+                self.assertNotContains(response, "fonts.googleapis.com")
+                self.assertNotContains(response, "fonts.gstatic.com")
+                public = route not in ("dashboard", "manual_diagram")
+                for marker in ('class="site-footer"', 'brand.css', 'brand.js'):
+                    self.assertContains(response, marker, count=int(public))
+
     def test_large_guest_query_returns_a_connected_report(self):
         branch_count = 300
         sql = " UNION ALL ".join(f"SELECT id FROM source_{index}" for index in range(branch_count))

@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "public_base.html" %}
 
 {% block title %}QueryCanvas · See what your SQL is doing{% endblock %}
 
@@ -12,7 +12,7 @@
             <a class="button" href="{% url 'dashboard' %}">Open workbench <span aria-hidden="true">↗</span></a>
             <a class="button button-outline" href="{% url 'manual_diagram' %}">Open designer</a>
         </div>
-        <div class="hero-footnote"><span class="status-dot" aria-hidden="true"></span> Read-only analysis with no database connection</div>
+        <div class="hero-footnote"><span class="status-dot" aria-hidden="true"></span> SQL analysis works without a database connection</div>
     </div>
     <div class="hero-visual" aria-label="Example query map">
         <div class="visual-grid"></div>
@@ -34,7 +34,7 @@
 
 <section class="landing-stats" aria-label="QueryCanvas at a glance">
     <div class="stat-card"><span class="stat-number"><b>6</b> dialects</span><span class="stat-label">Oracle, PostgreSQL, MySQL, SQLite, SQL Server, Snowflake</span></div>
-    <div class="stat-card"><span class="stat-number"><b>0</b> database calls</span><span class="stat-label">Your query is parsed locally and never executed</span></div>
+    <div class="stat-card"><span class="stat-number"><b>0</b> database calls</span><span class="stat-label">For SQL analysis with Oracle metadata turned off</span></div>
     <div class="stat-card"><span class="stat-number"><b>1</b> paste away</span><span class="stat-label">CTEs, joins, subqueries, set operations, and DML</span></div>
 </section>
 
@@ -52,8 +52,8 @@
         </div>
         <div class="step-card">
             <span class="step-index">02</span>
-            <h3>Parse it locally</h3>
-            <p>The analyzer reads the statement structure on your machine. Nothing is executed and nothing leaves the browser session.</p>
+            <h3>Analyze the statement</h3>
+            <p>Workbench sends the SQL to your QueryCanvas server for parsing. Optional Oracle lookup reads table and column metadata.</p>
         </div>
         <div class="step-card">
             <span class="step-index">03</span>
