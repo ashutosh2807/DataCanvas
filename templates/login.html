@@ -4,19 +4,40 @@
 
 {% block content %}
 <section class="auth-shell">
-    <h1>Sign in to QueryCanvas</h1>
-    <form method="POST" action="/login">
-        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
-        {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
-        {{ form.non_field_errors }}
-        <label for="username">Username</label>
-        {{ form.username }}
-        {{ form.username.errors }}
-        <label for="password">Password</label>
-        {{ form.password }}
-        {{ form.password.errors }}
-        <button class="button" type="submit">Sign in <span>→</span></button>
-    </form>
-    <p class="auth-alt">New to QueryCanvas? <a href="/register">Create an account</a></p>
+    <div class="auth-layout">
+        <div class="auth-stage" aria-hidden="true">
+            <blockquote class="auth-quote">Every query tells a <em>story.</em></blockquote>
+            <p class="auth-stage-note">Sign in to keep your saved queries, diagrams, and Drive files at hand across sessions.</p>
+            <ul class="auth-points">
+                <li>Saved query library in the browser</li>
+                <li>Drive files with version history</li>
+                <li>Diagram exports and workflow drafts</li>
+            </ul>
+            <div class="auth-flow">
+                <span class="auth-flow-node">paste</span><span class="auth-flow-link"></span>
+                <span class="auth-flow-node">parse</span><span class="auth-flow-link"></span>
+                <span class="auth-flow-node">map</span>
+            </div>
+        </div>
+        <div class="auth-panel">
+            <div class="auth-card">
+                <h1>Sign in to QueryCanvas</h1>
+                <form method="POST" action="/login">
+                    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+                    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+                    {{ form.non_field_errors }}
+                    <label for="username">Username</label>
+                    {{ form.username }}
+                    {{ form.username.errors }}
+                    <label for="password">Password</label>
+                    {{ form.password }}
+                    {{ form.password.errors }}
+                    <button class="button" type="submit">Sign in <span aria-hidden="true">→</span></button>
+                </form>
+                <p class="auth-alt">New to QueryCanvas? <a href="/register">Create an account</a></p>
+            </div>
+            <p class="auth-back"><a href="{% url 'home' %}">← Back to the overview</a></p>
+        </div>
+    </div>
 </section>
 {% endblock %}

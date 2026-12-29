@@ -5,8 +5,9 @@
 {% block content %}
 <section class="landing-shell">
     <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-dot"></span> SQL lineage, drawn live</div>
         <h1>Trace your <em>SQL.</em></h1>
-        <p class="hero-description">Turn a query into an interactive map. Follow joins and subqueries, inspect table relationships, and see where the result comes from.</p>
+        <p class="hero-description">Turn a query into an interactive map. Follow joins and subqueries, inspect table relationships, and see exactly where the result comes from.</p>
         <div class="hero-actions">
             <a class="button" href="{% url 'dashboard' %}">Open workbench <span aria-hidden="true">↗</span></a>
             <a class="button button-outline" href="{% url 'manual_diagram' %}">Open designer</a>
@@ -25,12 +26,104 @@
                 <path d="M180 96 C202 96 194 163 216 163"/><path d="M180 237 C202 237 194 163 216 163"/>
                 <path d="M384 163 H420"/>
             </svg>
+            <div class="preview-orbit orbit-one" aria-hidden="true"></div>
+            <div class="preview-orbit orbit-two" aria-hidden="true"></div>
         </div>
     </div>
 </section>
-<section class="feature-row">
-    <div><strong>Query flow</strong><p>Trace operations from input tables to the final result.</p></div>
-    <div><strong>ER diagrams</strong><p>Inspect the relationships defined by your joins.</p></div>
-    <div><strong>Workflow designer</strong><p>Build, annotate, and save custom diagrams.</p></div>
+
+<section class="landing-stats" aria-label="QueryCanvas at a glance">
+    <div class="stat-card"><span class="stat-number"><b>6</b> dialects</span><span class="stat-label">Oracle, PostgreSQL, MySQL, SQLite, SQL Server, Snowflake</span></div>
+    <div class="stat-card"><span class="stat-number"><b>0</b> database calls</span><span class="stat-label">Your query is parsed locally and never executed</span></div>
+    <div class="stat-card"><span class="stat-number"><b>1</b> paste away</span><span class="stat-label">CTEs, joins, subqueries, set operations, and DML</span></div>
+</section>
+
+<section class="landing-section">
+    <div class="landing-section-head">
+        <span class="landing-kicker">How it works</span>
+        <h2>From text to map in three steps</h2>
+        <p>No setup, no connection string, no credentials. Paste a statement and read its structure.</p>
+    </div>
+    <div class="steps-grid">
+        <div class="step-card">
+            <span class="step-index">01</span>
+            <h3>Paste your SQL</h3>
+            <p>Drop in a query — including nested subqueries, CTEs, and set operations — or open a local <code>.sql</code> file.</p>
+        </div>
+        <div class="step-card">
+            <span class="step-index">02</span>
+            <h3>Parse it locally</h3>
+            <p>The analyzer reads the statement structure on your machine. Nothing is executed and nothing leaves the browser session.</p>
+        </div>
+        <div class="step-card">
+            <span class="step-index">03</span>
+            <h3>Explore the map</h3>
+            <p>Walk the flow diagram, open the ER view, trace a column, or export the diagram as an image for your documentation.</p>
+        </div>
+    </div>
+</section>
+
+<section class="landing-section">
+    <div class="landing-section-head">
+        <span class="landing-kicker">What you get</span>
+        <h2>A workspace for understanding queries</h2>
+        <p>Every feature is built around evidence: the diagram is generated from the statement itself, so it always matches your SQL.</p>
+    </div>
+    <div class="feature-row">
+        <div>
+            <span class="feature-icon" aria-hidden="true">◈</span>
+            <strong>Query flow</strong>
+            <p>Trace operations from input tables to the final result, with numbered steps you can zoom into.</p>
+        </div>
+        <div>
+            <span class="feature-icon" aria-hidden="true">⧉</span>
+            <strong>ER diagrams</strong>
+            <p>Inspect the relationships defined by your joins, including outer joins and correlated subqueries.</p>
+        </div>
+        <div>
+            <span class="feature-icon" aria-hidden="true">⌘</span>
+            <strong>Workflow designer</strong>
+            <p>Build, annotate, and save custom diagrams for scheduled jobs and business flows.</p>
+        </div>
+        <div>
+            <span class="feature-icon" aria-hidden="true">⇅</span>
+            <strong>Column lineage</strong>
+            <p>Select a column and follow it back to the source expression it was computed from.</p>
+        </div>
+        <div>
+            <span class="feature-icon" aria-hidden="true">⛁</span>
+            <strong>Procedure workbench</strong>
+            <p>Analyze Oracle PL/SQL files — packages, procedures, and the tables they write to.</p>
+        </div>
+        <div>
+            <span class="feature-icon" aria-hidden="true">▤</span>
+            <strong>Drive &amp; library</strong>
+            <p>Save queries and diagrams to your workspace Drive, with version history and browser-side saves.</p>
+        </div>
+    </div>
+</section>
+
+<section class="landing-section">
+    <div class="landing-section-head">
+        <span class="landing-kicker">Dialects</span>
+        <h2>Reads the SQL you actually write</h2>
+        <p>Oracle-specific syntax — inline views, legacy outer joins, hierarchical queries, <code>ROWNUM</code>, analytic functions — is parsed natively.</p>
+    </div>
+    <div class="dialect-strip">
+        <span class="dialect-chip">Oracle</span>
+        <span class="dialect-chip">PostgreSQL</span>
+        <span class="dialect-chip">MySQL</span>
+        <span class="dialect-chip">SQLite</span>
+        <span class="dialect-chip">SQL Server</span>
+        <span class="dialect-chip">Snowflake</span>
+    </div>
+</section>
+
+<section class="cta-band">
+    <div class="cta-inner">
+        <h2>See your next query differently</h2>
+        <p>Paste a statement and watch it become a map — joins, subqueries, CTEs and all.</p>
+        <a class="button" href="{% url 'dashboard' %}">Open the workbench <span aria-hidden="true">→</span></a>
+    </div>
 </section>
 {% endblock %}
