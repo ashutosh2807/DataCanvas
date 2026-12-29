@@ -140,6 +140,8 @@ def evaluate(source, labels, today, page, *, date_format=None):
             args = [visit(arg) for arg in node.args]
             if fn == "TODAY" and not args:
                 return report_day(today)
+            if fn == "PARAM" and len(args) == 1 and isinstance(args[0], str):
+                return typed(labels[args[0].lstrip(":").casefold()])
             if fn == "FORMAT" and len(args) == 2:
                 return formatted(*args)
             if fn == "DATEADD" and len(args) == 2 and isinstance(args[0], date):

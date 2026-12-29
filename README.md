@@ -132,6 +132,12 @@ Open **Workbench** for SQL analysis and **Designer** for diagrams. Both can open
 
 ### BI reports
 
+To build a report from an existing layout, open **Applications → Business Intelligence**, edit a report and choose **Design → Layouts**. The [layout gallery](bi-samples/63-report-layouts.png) includes Derivatives report, Customer exposure, Client letter, Outstanding trades and a two-page Letter with trades. [View the four-page sample PDF](bi-samples/Report-layouts.pdf).
+
+Pick a report date, add an optional logo and link each table to your workbook. The designer checks the layout before inserting it. Use [Column headings](bi-samples/64-grouped-columns.png) to group related columns and adjust their widths. Example totals are fixed values. Link a workbook formula range for calculated totals.
+
+**Save this design as a layout** stores a page or the whole design in this browser for your account. Review fixed text for private information before saving. When reusing a layout, add the images and reconnect the workbook items.
+
 Open **Applications → Business Intelligence → Try a daily report** for a private, editable sample. Choose **Preview → Date range → Full month → Run period** to combine daily tables using the ETL worker. Select a table in **Design → Format table** to edit its column headings and conditional colors. [See the monthly example](bi-samples/47-monthly-example.png) or [open the daily rows in Excel](bi-samples/Branch-targets.xlsx).
 
 **Create treasury example** demonstrates linked datasets. The [BI walkthrough](BI_REPORTS.md) covers Data, Workbook, Design and Preview, including how to page through a large dataset and download Excel with formulas or values only. See the [example report](bi-samples/Treasury-layout.pdf) or [download the walkthrough and samples](bi-samples/BI-walkthrough.zip).
@@ -237,7 +243,17 @@ python manage.py check_drive_storage --repair
 
 An unresolved file causes a nonzero exit status. If two existing copies differ, preserve both for review. If both are missing, restore from an independent backup. Back up the SQLite database and file directories together while writes are paused. Store the backup on separate storage to cover disk failure, loss of database records and intentional deletions.
 
-## Verify Phase 1
+## Verify the application
+
+Run the Django suites for BI Reports, QueryCanvas, access management, Drive, Flow Manager and Data Desk from the project folder.
+
+```powershell
+python manage.py test bi sql_tests organization drive etl data_desk --noinput
+```
+
+See [BI browser verification](BI_REPORTS.md#browser-verification) for the designer and report layout checks.
+
+### Phase 1 checks
 
 Run the Django and layout tests from the project folder:
 

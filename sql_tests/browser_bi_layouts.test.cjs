@@ -51,6 +51,15 @@ test("Insert editable report layouts, link, reuse and export",{
         await p.fill("#bi-name","Example schedules");
         await p.click("[data-layer=design]");
         await ready();
+        if(await p.inputValue("#br-orientation")==="portrait" && await p.inputValue("#br-paper-size")==="A4") {
+            await open("trades");
+            await p.selectOption("#bl-place","after");
+            await p.click("#bl-use");
+            await p.waitForSelector("#bl-error:not(:empty)");
+            assert.match(await p.textContent("#bl-error"),/landscape|width|column/i);
+            await p.click("#bl-cancel");
+            assert.equal(await manual.count(),0);
+        }
         await open("rates");
         await examples();
         await use("replace");
@@ -115,11 +124,40 @@ test("Insert editable report layouts, link, reuse and export",{
         await use("page");
         assert.equal(await manual.count(),1);
         assert.equal(await p.locator(".bd-object[data-binding-id]").count(),1);
+        await p.click("#bi-save");
+        await p.waitForSelector(".bi-layout:not([inert])");
+        await ready();
+        await p.click("#bi-reopen");
+        await p.waitForSelector(".bi-layout:not([inert])");
+        await ready();
+        await p.click("[data-layer=design]");
+        await ready();
+        assert.equal(await p.textContent("#br-pages"),"of 4");
+        assert.equal(await p.locator(".bd-object[data-binding-id]").count(),1);
         await open("letter");
         await p.setViewportSize({width:390,height:780});
         await p.waitForFunction(()=>document.getElementById("bl-dialog").scrollWidth<=window.innerWidth);
         await shot("65-compact-layouts");
         await p.click("#bl-cancel");
+        await p.setViewportSize({width:1600,height:1030});
+        p.on("dialog",d=>d.accept());
+        await p.click("#bi-daily-example");
+        await p.waitForFunction(()=>document.getElementById("bi-name").value==="Branch targets · Example");
+        await ready();
+        const logo=await p.locator(".workspace-mark").screenshot();
+        await p.click("[data-layer=design]");
+        await ready();
+        await open("exposure");
+        assert.equal(await p.inputValue("#bl-date"),"p_repdt");
+        assert.equal(await p.textContent("#bl-date option:checked"),"Settlement date");
+        await p.setInputFiles("#bl-logo",{name:"test-logo.png",mimeType:"image/png",buffer:logo});
+        await p.waitForSelector("#bl-use:enabled");
+        assert.equal(await p.textContent("#bl-error"),"");
+        await loaded();
+        await use("replace");
+        assert.equal(await p.locator(".bd-object[data-kind=image]").count(),1);
+        await p.locator(".bd-object[data-kind=label]").first().click();
+        assert.ok((await p.inputValue("#bd-fields [data-key=text]")).includes('PARAM("p_repdt")'));
         assert.deepEqual(errors,[]);
     } catch(e) {
         console.error(await p.evaluate(()=>["br-status","bl-error","bl-loading","bi-status","bt-error"].map(id=>[id,document.getElementById(id)?.textContent])));

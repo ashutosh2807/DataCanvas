@@ -8,19 +8,29 @@ window.BILayouts=(()=>{
     const element=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
     const layoutKeys=["paper","orientation","headerVisible","footerVisible","headerSize","footerSize",
         "title","subtitle","footer","dateVisible","pageNumbers","heading","accent","density"];
-    let saved,existing,current,install,choice,bindings,controls,logo,request,imageURL,loadToken,examplePage;
+    let saved,existing,current,install,choice,bindings,controls,logo,request,imageURL,loadToken,examplePage,check;
     const pages=c=>c.design?.pageCount || c.pages;
     const columns=range=>{
         const [a,b]=(range||"").split(":").map(BISheet.parse);
         return a && b ? b.col-a.col+1 : 0;
     };
     function template() {
-        if(choice.design) return structuredClone(choice.design);
-        const name=$("date").value || "TODAY()";
-        return {layout:"design",pageCount:choice.pages,orientation:"landscape",paper:"A4",
+        const name=$("date").value ? "PARAM("+JSON.stringify($("date").value)+")" : "TODAY()";
+        const token='[=FORMAT('+name+',"DD/MM/YYYY")]';
+        const design=choice.design ? structuredClone(choice.design) : {
+            layout:"design",pageCount:choice.pages,orientation:"landscape",paper:"A4",
             headerVisible:false,footerVisible:false,sections:[],
             heading:{marginLeft:20,marginRight:20,marginTop:20,marginBottom:20},
-            items:choice.build('[=FORMAT('+name+',"DD/MM/YYYY")]')};
+            items:choice.build("{layout_report_date}")};
+        for(const item of design.items) {
+            const previous=item.layoutDate || "{layout_report_date}";
+            for(const key of ["title","text"]) {
+                if(!item[key]?.includes(previous)) continue;
+                item[key]=item[key].replaceAll(previous,()=>token);
+                item.layoutDate=token;
+            }
+        }
+        return design;
     }
     function blankRows(item) {
         item.manual.rows=item.manual.rows.map(()=>item.manual.headers.map(()=>""));
@@ -92,7 +102,7 @@ window.BILayouts=(()=>{
         $("prev").disabled=examplePage===1;
         $("next").disabled=examplePage===pages(choice);
         $("loading").textContent="Preparing preview…";
-        $("note").textContent=choice.design?"Workbook links are shown as placeholders.":"Preview uses fictional data. Choose what to insert on the right.";
+        $("note").textContent=choice.design?"Workbook links are shown as placeholders.":"Preview uses fictional data. Choose what to insert under Workbook links.";
         try {
             const design=template();
             for(const item of design.items) {
@@ -137,7 +147,7 @@ window.BILayouts=(()=>{
             const img=await createImageBitmap(file);
             try {
                 if(token!==loadToken) return;
-                const canvas=document.createElement("canvas"),scale=Math.min(1,640/Math.max(img.width,img.height));
+                const canvas=document.createElement("canvas"),scale=Math.min(1,490/Math.max(img.width,img.height));
                 canvas.width=Math.max(1,Math.round(img.width*scale));
                 canvas.height=Math.max(1,Math.round(img.height*scale));
                 canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
@@ -172,8 +182,8 @@ window.BILayouts=(()=>{
         examplePage=1;
         $("name").textContent=c.name;
         $("error").textContent="";
-        $("dates").hidden=!!c.design;
         const design=template();
+        $("dates").hidden=!design.items.some(i=>i.layoutDate);
         $("logo-label").hidden=!design.items.some(i=>i.logoSlot);
         const root=$("links");
         root.replaceChildren();
@@ -227,8 +237,10 @@ window.BILayouts=(()=>{
             }
         }
         for(const item of design.items) {
-            if(item.logoSlot && logo) applyLogo(item);
-            delete item.logoSlot;
+            if(item.logoSlot && logo) {
+                applyLogo(item);
+                delete item.logoSlot;
+            }
         }
         return design;
     }
@@ -242,15 +254,27 @@ window.BILayouts=(()=>{
     $("date").onchange=preview;
     $("close").onclick=$("cancel").onclick=()=>$("dialog").close();
     $("dialog").onclose=()=>{
+        check?.abort();
         clearImage();
         logo=loadToken=existing=install=null;
         $("logo").value="";
     };
-    $("use").onclick=()=>{
+    $("use").onclick=async()=>{
+        const main=$("dialog").querySelector(".bl-main");
+        const controller=check=new AbortController();
         try {
-            install(build(),$("place").value);
-            $("dialog").close();
-        } catch(e) { $("error").textContent=e.message; }
+            const draft=build();
+            main.inert=$("use").disabled=$("save").disabled=true;
+            $("use").textContent="Checking…";
+            $("error").textContent="";
+            await install(draft,$("place").value,controller.signal);
+            if(!controller.signal.aborted) $("dialog").close();
+        } catch(e) {
+            if(!controller.signal.aborted) $("error").textContent=e.message;
+        } finally {
+            main.inert=$("use").disabled=$("save").disabled=false;
+            $("use").textContent="Use layout";
+        }
     };
     $("save").onclick=()=>{
         $("store-error").textContent="";

@@ -417,7 +417,7 @@
         settings.pageCount++;
         goTo(current+1,true);
     };
-    function installLayout(design,placement) {
+    async function installLayout(design,placement,signal) {
         const replace=placement==="replace", drop=placement==="page";
         const first=replace?1:current+(drop?0:1);
         const count=replace?design.pageCount:settings.pageCount+design.pageCount-Number(drop);
@@ -430,6 +430,11 @@
         if(items.length>480) throw new Error("A report can have up to 480 objects.");
         const next={...(replace?design:settings),items,pageCount:count,layout:"design"};
         if(new Blob([JSON.stringify(next)]).size>4000000) throw new Error("Use a smaller logo or fewer pages.");
+        if(signal) {
+            const owner=settings;
+            await BIPrint.checkLayout(next,signal);
+            if(signal.aborted || owner!==settings || !active()) return;
+        }
         cancelPainter();
         remember();
         current=first;
@@ -440,8 +445,8 @@
         commit(true,true);
         focusSelection();
     }
-    $("duplicate-page").onclick=()=>{
-        try { installLayout({items:structuredClone(settings.items.filter(onPage)).map(item=>({...item,page:1})),pageCount:1},"after"); }
+    $("duplicate-page").onclick=async()=>{
+        try { await installLayout({items:structuredClone(settings.items.filter(onPage)).map(item=>({...item,page:1})),pageCount:1},"after"); }
         catch(e) { $("hint").textContent=e.message; propertiesPane(true); }
     };
     $("layouts").onclick=()=>BILayouts.open(settings,current,installLayout);
@@ -896,6 +901,10 @@
                 if(replace){
                     if(!settings.items.includes(replace)) return;
                     remember();
+                    if(replace.logoSlot) {
+                        Object.assign(replace,{kind:"image",fit:"contain"});
+                        for(const key of ["logoSlot","background","stroke","strokeWidth"]) delete replace[key];
+                    }
                     Object.assign(replace,attrs);
                     commit();
                 } else {
@@ -1437,6 +1446,12 @@
             field("Destination","url","url").placeholder="https://";
         }
         if(kind==="label") {
+            if(item.logoSlot) {
+                const logo=document.createElement("button");
+                logo.textContent="Choose logo…";
+                logo.onclick=()=>pickImage(item);
+                fields.append(logo);
+            }
             field("Text","text","long");
             preset=field("Text style","preset",[["","Custom"],["body","Body"],
                 ["title","Title"],["heading","Heading"],["subheading","Subheading"],["banner","Banner"]]);

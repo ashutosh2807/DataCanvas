@@ -2,6 +2,26 @@
 
 Open **Applications → Business Intelligence**. Use the buttons at the lower right to move between **Data → Workbook → Design → Preview**. Saved reports open on the printed page if the recipient has access. Design is available while editing a report or personal view.
 
+## Start with a report layout
+
+Open **Design → Layouts** to browse the [layout gallery](bi-samples/63-report-layouts.png). On a [small screen](bi-samples/65-compact-layouts.png), swipe along the layout names and scroll down for the settings. [Open the four-page sample PDF](bi-samples/Report-layouts.pdf) to see the printed output.
+
+| Layout | Editable content |
+| --- | --- |
+| [Derivatives report](bi-samples/layout-rates.png) | Department headings, a portfolio date and two stacked tenor tables |
+| [Customer exposure](bi-samples/layout-exposure.png) | Group headings for forwards, derivatives and totals, with a units banner |
+| [Client letter](bi-samples/layout-letter.png) | Addressee, letter body, signatory, disclaimer and footer |
+| [Outstanding trades](bi-samples/layout-trades.png) | A 16-column schedule and a separate summary table |
+| Letter with trades | The letter and schedule together on two design pages |
+
+1. **Choose placement.** Replace all design pages to use the template’s paper and margins. Insert after the current page or replace just that page to keep the existing page settings. If a schedule is too wide, switch to landscape or A3 under Page layout. Undo restores the previous layout.
+2. **Set the date and logo.** Pick an existing date parameter or Today. Add your approved logo where available. Double-click text to edit headings and replace all bracketed letter and disclosure placeholders with approved wording.
+3. **Connect each table.** Start blank, choose example rows or select a workbook table. The gallery uses fictional examples. Linking a table clears examples from the other slots. Link the trade schedule and its summary separately. Example totals are static. For a calculated summary, link a workbook range with formulas. Verify the column order, especially when several columns share a name. A different column count resets column-specific formatting.
+4. **Choose Use layout.** The designer checks the layout against your workbook before inserting it.
+5. **Adjust the headers.** Select a table and open [Format table → Column headings](bi-samples/64-grouped-columns.png). Add a group, name it and select the first and last columns it spans. Groups cannot overlap. Set column widths by relative weight. Printed continuation pages repeat the headings. Review the final pages in **Preview**, then save the report.
+
+**Copy page** duplicates the current page including its data links. **Layouts → Save this design as a layout** keeps one page or the whole design in this browser for the signed-in account. Reusable layouts retain fixed text, headings, expressions and formatting. Review that text for private information. Manual rows are blanked, images become placeholders, link destinations are removed and workbook tables, fields and charts need fresh links. Clearing browser storage removes personal layouts. Saved reports remain on the server.
+
 ## Select, edit and format
 
 Click once to select a frame, cell or page heading. Double-click a text box or heading to type. Double-click a manual table cell to edit its value. Double-click a linked table cell to format it. Change the linked data in **Workbook**. Right-click a frame or cell to [open Properties for that selection](bi-samples/53-table-properties.png). Right-click a page heading to open its page settings.
@@ -263,6 +283,8 @@ Install Playwright Core for Node.js and Chrome. From the project root in the act
 
 ```powershell
 python -m sql_tests.run_bi_browser
+python -m sql_tests.run_bi_browser --shell
+python -m sql_tests.run_bi_browser --layouts --screenshots "$env:TEMP/bi-layouts"
 python -m sql_tests.run_bi_browser --studio --screenshots "$env:TEMP/bi-screenshots"
 node --test sql_tests/browser_bi_sheet.test.cjs sql_tests/browser_bi_books.test.cjs
 ```

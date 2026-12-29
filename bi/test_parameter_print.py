@@ -4,11 +4,17 @@ from datetime import date
 
 from django.test import SimpleTestCase
 
-from . import printing
+from . import parameters, printing
 from .test_printing import page_texts
 
 
 class PrintParameterTests(SimpleTestCase):
+    def test_layout_dates_accept_numeric_and_oracle_bind_names(self):
+        for key in ("1", "rep$date", "the#date", "from", "p_repdt"):
+            labels = parameters.display([{"name": key, "type": "date"}], {key: "2026-12-28"})
+            self.assertEqual(printing._label(f'[=FORMAT(PARAM("{key}"),"DD/MM/YYYY")]',
+                                             labels, "Today", 1), "28/12/2026")
+
     def test_display_tokens_are_literal_and_match_whole_names(self):
         inputs = {"p": r"North\1 :p_dt {page}", "p_dt": "March", "page": "Custom"}
         value = (":P {p} :p_dt :p_dt2 {unknown} {page} :page {date} "
