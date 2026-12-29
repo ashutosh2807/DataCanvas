@@ -1,0 +1,158 @@
+<div id="book-data" class="book-strip" role="group" aria-label="Sheet sources and Design items" hidden>
+    <button type="button" id="book-bind" aria-haspopup="dialog" title="Name a cell or table to use it in Design">
+        <svg viewBox="0 0 20 20"><path d="M2 3h8l8 8-7 7-9-9Z"/><circle cx="6.5" cy="7" r="1.4"/></svg>
+        Name selection
+    </button>
+    <button type="button" id="book-trace" aria-haspopup="dialog" title="Trace the selected cell to its source">Trace source</button>
+    <div id="book-blocks"></div>
+</div>
+<dialog class="book-dialog" id="book-binding" aria-labelledby="book-binding-heading">
+    <form id="book-binding-form">
+        <h2 id="book-binding-heading">Name selection for Design</h2>
+        <label>Name<input id="book-binding-title" maxlength="120" required autocomplete="off" autofocus></label>
+        <label>Cell or table with headings
+            <div class="book-reference">
+                <span id="book-binding-sheet"></span>
+                <input id="book-binding-area" required placeholder="B3 or A1:C10" maxlength="15" autocomplete="off" spellcheck="false">
+            </div>
+        </label>
+        <small id="book-binding-hint" role="status"></small>
+        <small id="book-binding-id"></small>
+        <p class="bi-error" role="alert"></p>
+        <div class="book-actions">
+            <button type="button" id="book-unbind" class="book-danger">Remove name</button>
+            <button type="button" data-close>Cancel</button>
+            <button type="submit" class="bi-primary" id="book-binding-save">Add to Design</button>
+        </div>
+    </form>
+</dialog>
+<dialog class="book-dialog" id="book-tracing" aria-labelledby="book-tracing-heading">
+    <h2 id="book-tracing-heading">Trace source</h2>
+    <div id="book-origins"></div>
+    <div class="book-actions">
+        <button type="button" data-close>Close</button>
+    </div>
+</dialog>
+<nav id="book-nav" class="book-strip" aria-label="Workbook sheets">
+    <div id="book-tabs"></div>
+    <button type="button" id="book-new" aria-label="Add sheet" title="Add sheet" aria-haspopup="dialog">
+        <svg viewBox="0 0 20 20"><path d="M10 3v14M3 10h14"/></svg>
+    </button>
+    <button type="button" id="book-rename" aria-label="Sheet settings" title="Rename or delete the active sheet" aria-haspopup="dialog">
+        <svg viewBox="0 0 20 20"><path d="M3 13 13 3a2.85 2.85 0 0 1 4 4L7 17l-5 1 1-5Zm9-9 4 4M3 13l4 4"/></svg>
+    </button>
+</nav>
+<dialog class="book-dialog" id="book-settings" aria-labelledby="book-settings-title">
+    <form id="book-settings-form">
+        <h2 id="book-settings-title">Add sheet</h2>
+        <label>Sheet name<input id="book-name" maxlength="31" required autocomplete="off" autofocus></label>
+        <small>To reference a cell on another sheet, use a formula such as <code>='Sales detail'!B3</code>.</small>
+        <p class="bi-error" role="alert"></p>
+        <div class="book-actions">
+            <button type="button" id="book-delete" class="book-danger">Delete sheet</button>
+            <button type="button" data-close>Cancel</button>
+            <button type="submit" class="bi-primary" id="book-save-name">Add sheet</button>
+        </div>
+    </form>
+</dialog>
+<dialog class="book-dialog" id="book-analyze" aria-labelledby="book-analysis-title">
+    <form id="book-analysis-form">
+        <h2 id="book-analysis-title">Group by</h2>
+        <label>Source range including headings
+            <div class="book-reference">
+                <span id="book-origin"></span>
+                <input id="book-area" required placeholder="A1:D50" spellcheck="false" maxlength="15" autocomplete="off" autofocus>
+            </div>
+        </label>
+        <fieldset id="book-analysis-options">
+            <strong>Group rows by</strong>
+            <div id="book-dimensions" class="book-choices"></div>
+            <div class="book-pair">
+                <label id="book-breakdown-label">Pivot columns by<select id="book-breakdown"></select></label>
+                <label>Summarize by<select id="book-reducer">
+                    <option value="SUM">Sum</option>
+                    <option value="ROWS">Count rows</option>
+                    <option value="AVERAGE">Average</option>
+                    <option value="MIN">Minimum</option>
+                    <option value="MAX">Maximum</option>
+                </select></label>
+                <label>Values<select id="book-measure"></select></label>
+            </div>
+        </fieldset>
+        <small id="book-analysis-hint" role="status"></small>
+        <small>Uses cells in this range, including formula results. Amounts update with the sheet. Rebuild for new groups or a larger range. To summarize all source rows, use Insert dataset.</small>
+        <p class="bi-error" role="alert"></p>
+        <div class="book-actions">
+            <button type="button" data-close>Cancel</button>
+            <button type="submit" class="bi-primary" id="book-create-summary">Create sheet</button>
+        </div>
+    </form>
+</dialog>
+<dialog class="book-dialog" id="book-dialog" aria-labelledby="book-heading">
+    <form id="book-form">
+        <h2 id="book-heading">Insert dataset</h2>
+        <small id="book-description" role="status"></small>
+        <fieldset id="book-fields">
+            <label id="book-report-label" hidden>Find datasets by report<select id="book-report"></select></label>
+            <div class="book-pair">
+                <label>Dataset<select id="book-source" required autofocus></select></label>
+                <label>Display as
+                    <select id="book-mode">
+                        <option value="rows">Data rows</option>
+                        <option value="group">Grouped summary</option>
+                        <option value="pivot">Pivot table</option>
+                    </select>
+                </label>
+            </div>
+            <div class="book-placement">
+                <label>Table title<input id="book-title" maxlength="120" required></label>
+                <label>Starting cell<input id="book-anchor" required maxlength="7" placeholder="A2" spellcheck="false"></label>
+                <label>First row<input id="book-offset" type="number" required min="1" value="1"></label>
+                <label>Rows per batch<input id="book-limit" type="number" required min="1" max="1000" value="1000"></label>
+            </div>
+            <small id="book-position"></small>
+            <label class="book-check"><input id="book-paged" type="checkbox">Let report readers browse later batches of matching rows</label>
+            <div id="book-rows">
+                <details>
+                    <summary id="book-columns-title">Columns</summary>
+                    <div class="book-actions">
+                        <button type="button" id="book-select-all">Select all</button>
+                        <button type="button" id="book-select-none">Clear selection</button>
+                    </div>
+                    <div class="book-choices" id="book-columns"></div>
+                </details>
+                <label class="book-check"><input type="checkbox" id="book-distinct">Remove duplicate rows</label>
+            </div>
+            <div id="book-summary" hidden>
+                <strong>Group rows by</strong>
+                <div class="book-choices" id="book-group"></div>
+                <div class="book-pair">
+                    <label>Aggregation
+                        <select id="book-aggregation">
+                            <option value="count">Count</option>
+                            <option value="sum">Sum</option>
+                            <option value="avg">Average</option>
+                            <option value="min">Minimum</option>
+                            <option value="max">Maximum</option>
+                            <option value="distinct">Distinct count</option>
+                            <option value="">Group only</option>
+                        </select>
+                    </label>
+                    <label>Value column<select id="book-value"></select></label>
+                    <label id="book-pivot-label">Pivot columns by<select id="book-pivot"></select></label>
+                </div>
+            </div>
+            <div class="book-actions">
+                <strong>Filters</strong>
+                <button type="button" id="book-add-filter">+ Add filter</button>
+            </div>
+            <div id="book-filters"></div>
+        </fieldset>
+        <p class="bi-error" role="alert"></p>
+        <div class="book-actions">
+            <button type="button" class="book-danger" id="book-remove">Remove table</button>
+            <button type="button" data-close>Cancel</button>
+            <button type="submit" class="bi-primary" id="book-submit">Insert dataset</button>
+        </div>
+    </form>
+</dialog>

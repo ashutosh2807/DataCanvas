@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "drive.apps.DriveConfig",
     "etl.apps.EtlConfig",
     "data_desk",
+    "bi",
 ]
 
 MIDDLEWARE = [

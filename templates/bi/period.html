@@ -1,0 +1,31 @@
+<section id="bi-period" hidden aria-label="Daily report range">
+    <form id="bp-loop">
+        <label>Run daily by <select id="bp-key"></select></label>
+        <select id="bp-preset" aria-label="Period">
+            <option value="month">Full month</option>
+            <option value="year">Full year</option>
+            <option value="five">Last 5 years</option>
+            <option value="custom">Custom dates</option>
+        </select>
+        <label>From <input id="bp-start" type="date" required></label>
+        <label>Through <input id="bp-end" type="date" required></label>
+        <button id="bp-go">Run period</button>
+        <button type="button" id="bp-refresh" title="Run again without using cached rows" hidden>Refresh</button>
+        <button type="button" id="bp-stop" hidden>Cancel</button>
+        <button type="button" id="bp-day">Single day</button>
+    </form>
+    <div id="bp-result">
+        <progress hidden id="bp-progress"></progress>
+        <span id="bp-message" role="status"></span>
+        <div id="bp-window" hidden>
+            <button id="bp-earlier" aria-label="Previous result batch">‹</button>
+            <label>Batch <input id="bp-batch" type="number" value="1" min="1"></label>
+            <span id="bp-count"></span>
+            <button id="bp-later" aria-label="Next result batch">›</button>
+        </div>
+        <a id="bp-granular" hidden download>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+            Download daily rows · Excel
+        </a>
+    </div>
+</section>

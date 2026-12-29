@@ -1,0 +1,45 @@
+<div class="bp-bar" role="group" aria-label="Dashboard tools">
+    <div class="bp-modes" role="group" aria-label="Page mode">
+        <button type="button" data-mode="edit">Edit</button>
+        <button type="button" data-mode="view">View</button>
+    </div>
+    <div class="bp-insert" role="group" aria-label="Add widget">
+        <button type="button" data-add="kpi" title="Add a KPI card">KPI</button>
+        <button type="button" data-add="bar" title="Add a bar chart">Bar</button>
+        <button type="button" data-add="line" title="Add a line chart">Line</button>
+        <button type="button" data-add="donut" title="Add a donut chart">Donut</button>
+        <button type="button" data-add="table" title="Add a table">Table</button>
+        <button type="button" data-add="text" title="Add a text block">Text</button>
+    </div>
+    <div class="bp-history">
+        <button type="button" data-action="undo" title="Undo" aria-label="Undo" disabled></button>
+        <button type="button" data-action="redo" title="Redo" aria-label="Redo" disabled></button>
+        <button type="button" data-action="settings" title="Edit the dashboard title, filter and colors">Page settings</button>
+    </div>
+</div>
+<div class="bp-layout">
+    <div class="bp-scroll">
+        <div class="bp-board">
+            <div class="bp-heading">
+                <div>
+                    <h2></h2>
+                    <p></p>
+                </div>
+                <label class="bp-filter" hidden>
+                    <span></span>
+                    <select aria-label="Filter dashboard"></select>
+                </label>
+            </div>
+            <div class="bp-grid"></div>
+            <p class="bp-empty" hidden></p>
+        </div>
+    </div>
+    <aside class="bp-panel" aria-label="Properties" hidden>
+        <div class="bp-panel-title">
+            <strong></strong>
+            <button type="button" data-action="close" title="Close properties" aria-label="Close properties"></button>
+        </div>
+        <div class="bp-fields"></div>
+    </aside>
+</div>
+<div class="bp-message" role="status" hidden></div>

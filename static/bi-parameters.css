@@ -1,0 +1,53 @@
+#bi-inputs, #bi-input-fields, #bi-input-fields label, #bi-inputs strong, .bi-bind label {
+    display:flex; align-items:center; gap:8px;
+}
+#bi-inputs {
+    border-bottom:1px solid var(--line); background:var(--surface-soft); overflow:auto; flex:none;
+    padding:5px 12px; font-size:12px; white-space:nowrap; scrollbar-width:thin;
+}
+#bi-inputs strong { color:var(--bi-accent); border-right:1px solid var(--line); padding-right:12px; margin-right:3px; }
+#bi-inputs svg { width:17px; height:17px; stroke:currentColor; fill:none; stroke-width:1.7; }
+#bi-input-fields { gap:14px; }
+#bi-input-fields label { font-weight:600; }
+#bi-input-status { margin-left:auto; color:var(--muted); }
+#bi-app :is(#bi-inputs,#bi-param-dialog) :is(input,button,select) {
+    border:1px solid var(--line); padding:5px 9px; border-radius:4px;
+    background:var(--surface); color:var(--ink); font:inherit; font-weight:400; min-width:0;
+}
+#bi-app #bi-inputs input { width:155px; font-variant-numeric:tabular-nums; }
+#bi-app #bi-inputs input[type=datetime-local] { width:225px; }
+#bi-app :is(#bi-inputs,#bi-param-dialog) button { cursor:pointer; font-weight:550; }
+#bi-app :is(#bi-inputs,#bi-param-dialog) button:hover { background:var(--bi-tint); }
+#bi-app #bi-inputs #bi-input-apply,#bi-app #bi-param-dialog #bi-param-save {
+    background:var(--bi-accent); color:var(--surface); border-color:transparent; padding-inline:16px;
+}
+#bi-app #bi-param-dialog {
+    background:var(--surface); color:var(--ink); padding:0; width:min(1100px,96vw);
+    border:1px solid var(--line); border-radius:8px; font-size:13px;
+}
+#bi-param-dialog::backdrop { background:rgb(3 15 28 / .45); }
+#bi-param-config { display:flex; flex-direction:column; max-height:85dvh; }
+#bi-param-config :is(header,footer) { padding:12px 18px; display:flex; gap:8px; align-items:center; }
+#bi-param-config header { border-bottom:1px solid var(--line); justify-content:space-between; }
+#bi-param-config h2 { font-size:18px; margin:0; }
+#bi-app #bi-param-config #bi-param-close { font-size:18px; padding:0 7px; border:0; }
+#bi-param-config footer { border-top:1px solid var(--line); justify-content:flex-end; background:var(--surface-soft); }
+.bi-param-body { padding:16px 18px; overflow:auto; }
+.bi-param-body p { margin:0 0 14px; }
+.bi-param-row { display:grid; grid-template-columns: 1.7fr 1fr 1.3fr 1fr 1.5fr auto; align-items:end; gap:10px; margin-bottom:14px; }
+.bi-param-row label { display:grid; gap:5px; font-weight:600; min-width:0; }
+#bi-app .bi-param-row :is(input,select,button) { height:34px; }
+.bi-param-tip { background:var(--bi-tint); margin-top:18px; padding:12px; display:grid; gap:4px; font-size:12px; }
+.bi-param-tip code { color:var(--bi-accent); font-weight:bold; }
+#bi-app #bi-binds .bi-bind { grid-template-columns: minmax(0,1fr) minmax(0,1.6fr); border-bottom:1px solid var(--line); padding-block:6px; gap:6px; }
+#bi-binds .bi-bind > span { font-family:var(--workspace-code); font-weight:600; }
+#bi-binds .bi-bind label.bi-check { grid-row:1; grid-column:2; font-size:12px; }
+#bi-binds .bi-bind .bi-bind-caption { grid-column:1/-1; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:6px; font-size:12px; }
+@media(max-width:1000px) {
+    .bi-param-row { grid-template-columns:repeat(3,minmax(0,1fr)); border-bottom:1px solid var(--line); padding-bottom:10px; }
+}
+@media(max-width:780px) {
+    .bi-param-row {grid-template-columns: 1fr 1fr; border-bottom:1px solid var(--line); padding-bottom:10px; }
+    #bi-inputs { flex-wrap:wrap; max-height:26dvh; }
+    #bi-input-fields { flex-wrap:wrap; gap:6px; }
+}

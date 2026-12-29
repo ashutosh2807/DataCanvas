@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}BI Reports · QueryCanvas{% endblock %}
+{% block body_class %}bi-workspace{% endblock %}
+{% block page_styles %}
+<link rel="stylesheet" href="{% static 'sql-line-numbers.css' %}">
+<link rel="stylesheet" href="{% static 'bi.css' %}">
+<link rel="stylesheet" href="{% static 'bi-sheet.css' %}">
+<link rel="stylesheet" href="{% static 'bi-page.css' %}">
+<link rel="stylesheet" href="{% static 'bi-books.css' %}">
+<link rel="stylesheet" href="{% static 'bi-datasets.css' %}">
+<link rel="stylesheet" href="{% static 'bi-print.css' %}">
+<link rel="stylesheet" href="{% static 'bi-designer.css' %}">
+<link rel="stylesheet" href="{% static 'bi-layouts.css' %}">
+<link rel="stylesheet" href="{% static 'bi-table-styles.css' %}">
+<link rel="stylesheet" href="{% static 'bi-manual-table.css' %}">
+<link rel="stylesheet" href="{% static 'bi-studio.css' %}">
+<link rel="stylesheet" href="{% static 'bi-data.css' %}">
+<link rel="stylesheet" href="{% static 'bi-bindings.css' %}">
+<link rel="stylesheet" href="{% static 'bi-parameters.css' %}">
+<script defer src="{% static 'sql-line-numbers.js' %}"></script>
+<script defer src="{% static 'bi-vendor/hyperformula.full.min.js' %}"></script>
+<script defer src="{% static 'bi-formulas.js' %}"></script>
+<script defer src="{% static 'bi-report-zoom.js' %}"></script>
+<script defer src="{% static 'bi-sheet.js' %}"></script>
+<script defer src="{% static 'bi-page.js' %}"></script>
+<script defer src="{% static 'bi-model.js' %}"></script>
+<script defer src="{% static 'bi-datasets.js' %}"></script>
+<script defer src="{% static 'bi-books.js' %}"></script>
+<script defer src="{% static 'bi-office-colors.js' %}"></script>
+<script defer src="{% static 'bi-table-themes.js' %}"></script>
+<script defer src="{% static 'bi-cell-styles.js' %}"></script>
+<script defer src="{% static 'bi-cell-picker.js' %}"></script>
+<script defer src="{% static 'bi-table-styles.js' %}"></script>
+<script defer src="{% static 'bi-manual-table.js' %}"></script>
+<script defer src="{% static 'bi-bank-pages.js' %}"></script>
+<script defer src="{% static 'bi-layouts.js' %}"></script>
+<script defer src="{% static 'bi-designer.js' %}"></script>
+<script defer src="{% static 'bi-print.js' %}"></script>
+<script defer src="{% static 'bi-data.js' %}"></script>
+<script defer src="{% static 'bi-parameters.js' %}"></script>
+<script defer src="{% static 'bi-bindings.js' %}"></script>
+<script defer src="{% static 'bi-period.js' %}"></script>
+<script defer src="{% static 'bi.js' %}"></script>
+{% endblock %}
+{% block content %}
+<div id="bi-app" data-api="{% url 'business_intelligence' %}" data-author="{{ author|yesno:'1,0' }}" data-user-id="{{ request.user.pk }}">
+    {% csrf_token %}
+    {{ sample|json_script:"bi-sample" }}
+    <header class="bi-toolbar">
+        <button id="bi-toggle" class="bi-icon" aria-label="Toggle report library" aria-controls="bi-library" aria-expanded="true" title="Toggle report library">
+            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+        </button>
+        <h1>BI Reports</h1><span id="bi-mode" hidden></span>
+        <div class="bi-document" hidden>
+            <input id="bi-name" maxlength="120" aria-label="Report name" placeholder="Name your report">
+            <select id="bi-views" aria-label="Saved personal views" hidden></select>
+            <span id="bi-state"></span>
+        </div>
+        <div class="bi-actions" hidden>
+            <button id="bi-history" aria-label="Versions" title="Versions"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6M12 7v5l4 2"/></svg><span>Versions</span></button>
+            <button id="bi-reopen" class="bi-icon" title="Reload saved report" aria-label="Reload saved report"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-.5 6M20 4v6h-6"/></svg></button>
+            <button id="bi-remove" class="bi-icon" title="Delete" aria-label="Delete"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg></button>
+            <button id="bi-share"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 11 6-4m-6 6 6 4"/></svg>Share</button>
+            <details id="bi-export">
+                <summary><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download</summary>
+                <div class="bi-menu">
+                    <button data-export="xlsx-formulas"><svg viewBox="0 0 24 24"><path d="M15 4c-5-2-6 1-7 7l-1 6q-1 5-5 3m2-10h9m0 3 7 7m-7 0 7-7"/></svg><span>Excel · With formulas<small>Recalculate when cells change</small></span></button>
+                    <button data-export="xlsx"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 10v10"/></svg><span>Excel · Values only<small>Keep the current results</small></span></button>
+                    <button data-export="pdf"><svg viewBox="0 0 24 24"><path d="M5 2h10l4 4v16H5zM14 2v5h5M8 11h8m-8 4h8m-8 4h4"/></svg><span id="bi-pdf-label">PDF · Full report</span></button>
+                    <button data-export="jpeg"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-6 5 5 4-4 4 5"/><circle cx="15" cy="9" r="1.6"/></svg>JPEG · Current page</button>
+                </div>
+            </details>
+            <button id="bi-new-view">New view</button>
+            <button class="bi-primary" id="bi-save">Save report</button>
+        </div>
+        <button id="bi-focus" class="bi-icon" aria-label="Focus mode" title="Focus mode" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6"/></svg></button>
+    </header>
+    {% include 'bi/parameters.html' %}
+    <div id="bi-window" hidden role="group" aria-label="Report data pages">
+        <select id="bi-block" aria-label="Table to page through"></select>
+        <span id="bi-window-range"></span>
+        <button id="bi-window-back" aria-label="Previous batch">‹</button>
+        <label>Batch <input id="bi-window-index" type="number" min="1" value="1"></label>
+        <span id="bi-window-pages"></span>
+        <button id="bi-window-next" aria-label="Next batch">›</button>
+        <button id="bi-window-reset">First batch</button>
+        <small id="bi-window-note"></small>
+    </div>
+    <div class="bi-layout">
+        <aside id="bi-library">
+            <button id="bi-sources"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></svg>Datasets</button>
+            {% if author %}
+            <button class="bi-primary" id="bi-new"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>New report</button>
+            {% endif %}
+            <input id="bi-search" type="search" placeholder="Find reports" aria-label="Find reports">
+            <div id="bi-list"></div>
+            {% if author %}
+            <button id="bi-daily-example" title="Try a date range, formulas and conditional formatting with sample data">Try a daily report</button>
+            <button id="bi-treasury">Create treasury example</button>
+            <button id="bi-example">Open regional example</button>
+            {% endif %}
+        </aside>
+        <section id="bi-start" class="bi-layer">
+            <h2>Report library</h2>
+            <p id="bi-start-message">Opening your reports…</p>
+        </section>
+        <section class="bi-layer" id="bi-data" aria-label="Prepare data" hidden>
+            {% include "bi/data_ribbon.html" %}
+            <div id="bi-data-body">
+            <div id="bi-prepare" hidden>
+                <div class="bi-row"><h2>Data source</h2>
+                    <button id="bi-drive">Open SQL from Drive</button>
+                </div>
+                <label for="bi-profile">Oracle connection</label>
+                <select id="bi-profile">
+                    {% if not profiles %}<option value="">No reporting connection available</option>{% endif %}
+                    {% for profile in profiles %}<option value="{{ profile.id }}">{{ profile.name }}</option>{% endfor %}
+                </select>
+                {% if author and not profiles %}
+                <small>{% if can_query %}Configure a reporting profile in Oracle settings.{% else %}Oracle queries require Flow Manager administrator access.{% endif %}</small>
+                {% endif %}
+                <label for="bi-sql">Oracle SQL</label>
+                <textarea id="bi-sql" data-line-numbers spellcheck="false" wrap="off" placeholder="SELECT region, revenue, cost&#10;FROM sales&#10;WHERE report_date = :p_repdt"></textarea>
+                <div id="bi-binds"></div>
+                <small id="bi-bind-help" hidden>Enter each default. Check <b>Report input</b> to let report readers run this saved query with a different value. Leave private binds unchecked.</small>
+                <div class="bi-row">
+                    <button id="bi-detect">Find binds</button>
+                    <button id="bi-run" class="bi-primary" {% if not profiles %}disabled{% endif %}>Run query</button>
+                </div>
+                <button id="bi-make-dataset">Create reusable dataset</button>
+                <small>Quick queries support 10,000 rows, 100 columns, 100,000 cells and 4 MiB. Use Datasets for large queries, joins and calculated columns.</small>
+                <div id="bi-rules" hidden>
+                    <div class="bi-row"><h2>Clean data</h2><button id="bi-reset">Reset rules</button></div>
+                    <details open>
+                        <summary id="bi-column-title">Columns</summary>
+                        <div id="bi-columns"></div>
+                    </details>
+                    <div class="bi-row"><strong>Filters</strong><button id="bi-add-filter">+ Add filter</button></div>
+                    <div id="bi-filters"></div>
+                    <label class="bi-check"><input type="checkbox" id="bi-distinct">Remove duplicate rows</label>
+                    <button class="bi-primary" id="bi-apply">Apply changes</button>
+                </div>
+            </div>
+            <div class="bi-preview">
+                <div class="bi-row">
+                    <div>
+                        <h2 id="bi-preview-title">Prepared data</h2>
+                        <select id="bi-data-table" hidden aria-label="Data table"></select>
+                        <small id="bi-count"></small>
+                    </div>
+                    <div class="bi-paging">
+                        <button id="bi-back" aria-label="Previous rows">‹</button>
+                        <span id="bi-range"></span>
+                        <button id="bi-next" aria-label="Next rows">›</button>
+                    </div>
+                </div>
+                <div class="bi-table" tabindex="0" role="region" aria-label="Rows in this batch">
+                    <p id="bi-guide">Choose a connection and run your query to preview its rows here.</p>
+                    <table id="bi-result" hidden></table>
+                </div>
+                <div class="bi-row"><small id="bi-origin"></small><button id="bi-continue">Open workbook →</button></div>
+            </div>
+            {% include "bi/data_sources.html" %}
+            </div>
+        </section>
+        <section class="bi-layer" id="bi-sheet" aria-label="Workbook" hidden>{% include "bi/sheet.html" %}{% include "bi/books.html" %}</section>
+        <section class="bi-layer" id="bi-output" aria-label="Presentation" hidden>
+            {% include "bi/period.html" %}
+            {% include "bi/print.html" %}
+            {% include "bi/layouts.html" %}
+            <div id="bi-page" class="bi-layer" hidden>{% include "bi/page.html" %}</div>
+        </section>
+        <nav id="bi-layers" aria-label="Report layers" hidden>
+            <button data-layer="data" title="1 · Query and clean"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></svg>Data</button>
+            <button data-layer="sheet" title="2 · Formulas and formatting"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11M15 9v11"/></svg>Workbook</button>
+            <button data-layer="design" title="3 · Design the report"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v4M14 3v5h5M8 12h6M9 21H5V3M13 18l6-6 3 3-6 6h-3z"/></svg>Design</button>
+            <button data-layer="page" title="4 · Preview the report"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Preview</button>
+        </nav>
+    </div>
+    <div id="bi-status" role="status" hidden><span></span><button aria-label="Dismiss message">×</button></div>
+    <dialog id="bi-sharing" aria-labelledby="bi-share-title">
+        <div class="bi-row"><h2 id="bi-share-title">Report access</h2><button data-close aria-label="Close sharing">×</button></div>
+        <p>Choose what the recipient can open. The query and bind values stay private. Record restrictions apply to source rows. Review manually entered text before sharing.</p>
+        <form id="bi-grant">
+            {% if bi_manager %}<select name="principal" aria-label="Share with"><option value="user">Account</option><option value="group">Group</option></select>{% endif %}
+            <input name="username" placeholder="BI member username" aria-label="BI member username" autocomplete="off" required>
+            <select name="layers" aria-label="Layer access"><option value="all">All layers</option><option value="sheet">Workbook only</option><option value="page">Report only</option></select>
+            <div class="bi-row bi-scope">
+                <input name="column" placeholder="Restrict by column (optional)" aria-label="Restrict by column">
+                <input name="value" placeholder="Exact value" aria-label="Exact value">
+            </div>
+            <label class="bi-check"><input name="history" type="checkbox">Past versions</label>
+            <label class="bi-check"><input name="customize" type="checkbox" checked>Personal views</label>
+            <label class="bi-check"><input name="download" type="checkbox">Downloads</label>
+            <button class="bi-primary">Grant access</button>
+        </form>
+        <p class="bi-error" role="alert"></p>
+        <div id="bi-grants"></div>
+        <details id="bi-audience">
+            <summary>Table and field visibility</summary>
+            <p>Choose who can see a saved workbook item. Only people with report access can see it. The owner always has access.</p>
+            <form id="bi-audience-form">
+                <label>Workbook item<select id="bi-audience-item"></select></label>
+                <label>Visible to<select id="bi-audience-mode">
+                    <option value="all">Everyone with access</option>
+                    <option value="only">Only these people</option>
+                    <option value="except">Everyone except these people</option>
+                </select></label>
+                <label id="bi-audience-people">Usernames, separated by commas
+                    <input id="bi-audience-users" placeholder="First user, second user" list="bi-recipient-list" autocomplete="off">
+                    <datalist id="bi-recipient-list"></datalist>
+                </label>
+                <button class="bi-primary">Apply visibility</button>
+                <span id="bi-audience-status" role="status"></span>
+            </form>
+        </details>
+        <small>Changes to access take effect immediately. Removing access also deletes that person’s saved views.</small>
+    </dialog>
+    <dialog id="bi-view-dialog" aria-labelledby="bi-view-title">
+        <form id="bi-view-form">
+            <div class="bi-row"><h2 id="bi-view-title">Save personal view</h2><button type="button" data-close aria-label="Close personal view">×</button></div>
+        <p>Your workbook edits and report layout are private. New data comes from the owner’s saved report.</p>
+            <input name="name" aria-label="View name" required maxlength="120" placeholder="View name">
+            <p class="bi-error" role="alert"></p>
+            <button class="bi-primary">Save view</button>
+        </form>
+    </dialog>
+    <dialog id="bi-versions" class="bi-window">
+        <div class="bi-row"><h2>Report versions</h2><button data-close aria-label="Close versions">×</button></div>
+        <p>Open a saved version or make a copy. Restoring a version publishes it as a new revision.</p>
+        <div id="bi-version-list"></div>
+        <p class="bi-error" role="alert"></p>
+    </dialog>
+    {% include "bi/datasets.html" %}
+</div>
+{% include "drive_picker.html" %}
+{% endblock %}

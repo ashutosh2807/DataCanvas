@@ -1,0 +1,79 @@
+#bi-app :is(#bl-dialog,#bl-store) {
+    font:13px/1.45 var(--workspace-font); color:var(--ink); background:var(--surface);
+    margin:auto; padding:0; border:1px solid var(--line); box-shadow:0 18px 75px #0413294d;
+    border-radius:10px; max-height:96dvh; max-width:97vw; box-sizing:border-box;
+}
+:is(#bl-dialog,#bl-store)::backdrop { background:#07162680; }
+:is(#bl-dialog,#bl-store) * { box-sizing:border-box; }
+#bi-app #bl-dialog[open] {
+    display:grid; grid-template-rows:auto minmax(0,1fr) auto; overflow:hidden;
+    width:min(1480px,96vw); height:min(820px,92dvh);
+}
+#bl-dialog header, :is(#bl-dialog,#bl-store) footer,.bl-caption {
+    display:flex; gap:9px; align-items:center; padding:12px 18px;
+}
+#bl-dialog header { border-bottom:1px solid var(--line); }
+:is(#bl-dialog,#bl-store) footer { border-top:1px solid var(--line); }
+#bi-app :is(#bl-dialog,#bl-store) h2 { margin:0 auto 0 0; font-size:18px; letter-spacing:-.35px; }
+#bi-app #bl-dialog h3 { margin:3px 0; font-size:14px; }
+#bi-app :is(#bl-dialog,#bl-store) :is(select,input,button) {
+    font:inherit; color:inherit; background:var(--surface); border:1px solid var(--line);
+    border-radius:5px; padding:7px 10px; min-width:0; height:auto; cursor:pointer;
+}
+#bi-app :is(#bl-dialog,#bl-store) button { font-weight:600; }
+#bi-app :is(#bl-dialog,#bl-store) button:hover { background:var(--surface-soft); border-color:var(--bi-accent); }
+#bi-app :is(#bl-dialog,#bl-store) button:disabled { opacity:.45; cursor:default; }
+#bi-app :is(#bl-dialog,#bl-store) :is(#bl-use,#bl-create) {
+    color:white; background:#1859b6; border-color:#1859b6; min-width:116px;
+}
+#bi-app :is(#bl-dialog,#bl-store) :is(#bl-use,#bl-create):hover { background:#124991; }
+#bi-app #bl-dialog :is(#bl-prev,#bl-next,#bl-close) { font-size:19px; padding:1px 9px 4px; line-height:1.2; }
+.bl-main { display:grid; grid-template-columns:223px minmax(0,1fr) 277px; min-height:0; }
+#bl-list,.bl-options { overflow:auto; padding:14px; min-width:0; }
+#bl-list { border-right:1px solid var(--line); }
+#bi-app #bl-list h3 { font-size:12px; padding:6px 9px; color:var(--muted); }
+#bi-app #bl-list button {
+    display:grid; text-align:left; width:100%; border-color:transparent; gap:3px;
+    padding:11px 9px; margin:2px 0; overflow-wrap:anywhere; white-space:normal;
+}
+#bi-app #bl-list button[aria-pressed=true] {
+    border-color:var(--line); box-shadow:inset 3px 0 var(--bi-accent); background:var(--bi-tint);
+}
+#bi-app #bl-list button.bl-remove { font-size:12px; color:var(--danger,#bc4952); }
+#bl-dialog small { font-size:12px; font-weight:400; color:var(--muted); }
+.bl-paper {
+    display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:16px;
+    background:var(--surface-soft); min-height:0; min-width:0; padding:20px;
+}
+.bl-caption { padding:0; }
+.bl-caption strong { font-size:15px; margin-right:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#bl-count { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.bl-view { display:grid; align-items:center; justify-items:center; min-height:0; min-width:0; grid-template:100%/100%; }
+#bl-image { grid-area:1/1; object-fit:contain; max-width:100%; max-height:100%; filter:drop-shadow(0 2px 5px #08183532); }
+#bl-loading { grid-area:1/1; }
+.bl-options { border-left:1px solid var(--line); }
+#bi-app :is(#bl-dialog,#bl-store) label {
+    display:grid; gap:5px; margin:14px 0 6px; font-size:13px; font-weight:600; overflow-wrap:anywhere;
+}
+#bi-app :is(#bl-dialog,#bl-store) :is(select,input) { width:100%; font-weight:400; }
+#bi-app #bl-logo { font-size:12px; padding:6px; }
+#bl-links:not(:empty) { margin-top:19px; padding-top:12px; border-top:1px solid var(--line); }
+#bl-error,#bl-store-error { margin-right:auto; color:var(--danger,#c44c54); }
+#bi-app #bl-store { width:min(430px,94vw); padding:20px; }
+#bl-store p { color:var(--muted); }
+#bl-store footer { margin:18px -20px -20px; }
+@media (max-width:1040px) {
+    .bl-main { grid-template-columns:165px minmax(0,1fr) 224px; }
+    #bl-list,.bl-options,.bl-paper { padding:10px; }
+}
+@media (max-width:800px) {
+    #bl-dialog .bl-main { display:block; overflow:auto; }
+    #bl-list { display:flex; gap:6px; padding:6px; border:none; }
+    #bi-app #bl-list button { min-width:148px; padding:6px 10px; align-content:center; }
+    #bl-list h3,#bl-list small { display:none; }
+    .bl-paper { height:clamp(285px,53dvh,460px); gap:6px; }
+    .bl-options { border-left:0; }
+    #bl-dialog header,#bl-dialog footer { padding:8px; flex-wrap:wrap; }
+    #bi-app #bl-dialog #bl-save { font-size:12px; padding:5px; }
+    #bi-app #bl-dialog h2 { font-size:15px; }
+}

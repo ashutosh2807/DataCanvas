@@ -1,0 +1,98 @@
+// Run against the isolated studio fixtures only.
+const {test} = require("node:test");
+const assert = require("node:assert/strict");
+const {join} = require("node:path");
+const {chromium} = require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
+
+test("Data source bindings and visual join keys",{
+    skip:!process.env.QUERYCANVAS_BI_STUDIO, timeout:90000
+},async t=>{
+    const browser=await chromium.launch({channel:"chrome",headless:true});
+    t.after(()=>browser.close());
+    const p=await browser.newPage({viewport:{width:1440,height:900}});
+    const errors=[];
+    p.on("pageerror",e=>{errors.push(e.message); console.error(e);});
+    p.setDefaultTimeout(10000);
+    const click=s=>p.click(s);
+    const shot=name=>process.env.BI_SHOTS && p.screenshot({path:join(process.env.BI_SHOTS,name+".png")});
+    const label=key=>p.locator("#ds-join-rows [aria-label='"+key+"']");
+    const field=(table,name)=>p.locator(".bm-card").nth(table).locator(".bm-cols button").filter({hasText:name}).first();
+    const group=name=>p.locator("#bi-field-list details").filter({hasText:name}).first();
+    try {
+        await p.goto(process.env.QUERYCANVAS_URL+"/business-intelligence/");
+        await p.fill("#username",process.env.QUERYCANVAS_PROCEDURE_TEST_USER);
+        await p.fill("#password",process.env.QUERYCANVAS_PROCEDURE_TEST_PASSWORD);
+        await click("form button[type=submit]");
+        await p.locator("#bi-list button").filter({hasText:"Treasury operations"}).first().click();
+        await p.waitForFunction(()=>document.getElementById("bi-name").value==="Treasury operations");
+        await click('[data-layer="data"]');
+        await p.waitForSelector("#bi-field-list [data-current] .bi-source-actions button");
+        assert.equal(await p.locator("#bi-field-list details").count(),2);
+        assert.equal(await p.locator("#bi-field-list [data-used=true]").count(),6);
+        await group("Nostro").locator("summary").click();
+        await group("Nostro").locator("button[data-column='1']").click();
+        assert.match(await p.innerText("#bi-result"),/Atlantic Clearing/);
+        assert.equal(await p.innerText("#bi-field-name"),"Account name");
+        await group("Nostro").getByText("Edit binding").click();
+        await click("#book-columns-title");
+        await p.waitForSelector("#book-columns input");
+        await p.locator("#book-columns input").last().uncheck();
+        await click("#book-submit");
+        await p.waitForSelector("#book-dialog",{state:"hidden"});
+        await click('[data-layer="data"]');
+        await p.waitForSelector("#bi-field-list [data-used=false]");
+        assert.equal(await group("Nostro").locator("[data-used=false]").innerText(),"Currency");
+        await shot("data-sources");
+        await click("#bi-library-sources");
+        await p.fill("#bi-field-search","Daily settlements");
+        await p.waitForSelector("#bi-field-list details[open] .bi-source-actions");
+        await group("Daily settlements").getByText("Link table").click();
+        await p.waitForSelector("#book-source:visible");
+        assert.match(await p.innerText("#book-source option:checked"),/Daily settlements/);
+        await p.keyboard.press("Escape");
+        await click('[data-layer="data"]');
+        await click("#bi-report-sources");
+        await click('[data-transform="joins"]');
+        await p.waitForSelector("#ds-map .bm-card");
+        assert.equal(await p.inputValue("#ds-input-name"),"Nostro accounting");
+        const daily=await p.locator("#ds-candidate option").filter({hasText:"Daily settlements"}).getAttribute("value");
+        await p.selectOption("#ds-candidate",daily);
+        await field(0,"Currency").click();
+        await field(1,"Currency").click();
+        assert.equal(await label("Left key").inputValue(),"Currency");
+        assert.equal(await label("Right key").inputValue(),"Currency");
+        await label("Join type").selectOption("inner");
+        assert.equal(await p.innerText(".bm-label"),"Inner");
+        assert.match(await p.getAttribute("#ds-map path","d"),/^M\d/);
+        await shot("data-relationship");
+        await field(0,"Account name").dragTo(field(1,"Branch"));
+        assert.equal(await label("Left key").inputValue(),"Account name");
+        assert.equal(await label("Right key").inputValue(),"Branch");
+        await label("Left key").selectOption("Currency");
+        await label("Right key").selectOption("Currency");
+        const ledger=await p.locator("#ds-candidate option").filter({hasText:"Ledger entries"}).getAttribute("value");
+        await p.selectOption("#ds-candidate",ledger);
+        await click("#ds-add-join");
+        await field(1,"Currency").click();
+        await field(2,"Currency").click();
+        assert.equal(await label("Left key").last().inputValue(),"Currency_1");
+        assert.equal(await p.locator(".bm-label").count(),2);
+        await shot("data-chain");
+        await click('[aria-label="Remove join 2"]');
+        await click('[data-step="columns"]');
+        await p.locator('[aria-label="Currency_1 included"]').uncheck();
+        await click('[data-step="joins"]');
+        assert.equal(await label("Join type").inputValue(),"inner");
+        const request=p.waitForRequest(r=>r.method()==="POST" && r.postData()?.includes('"joins"'));
+        await click("#ds-save");
+        const config=(await request).postDataJSON();
+        assert.deepEqual(config.joins,[{id:daily,type:"inner",left:"Currency",right:"Currency"}]);
+        assert.ok(config.rules.columns.some(c=>c.name==="Currency_1" && c.drop));
+        await p.waitForSelector("#ds-job.ds-running");
+        assert.deepEqual(errors,[]);
+    } catch (e) {
+        console.error(await p.textContent("#bi-status"),await p.textContent("#ds-message"));
+        await shot("data-error");
+        throw e;
+    }
+});

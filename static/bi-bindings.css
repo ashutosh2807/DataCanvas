@@ -1,0 +1,51 @@
+#br-fields { flex:0 0 214px; min-height:0; padding:12px; background:var(--surface); border-right:1px solid var(--line); overflow:auto; font:12px var(--workspace-font); }
+#br-fields input,#bi-app #br-fields .br-ref { width:100%; font:inherit; border:1px solid var(--line); border-radius:5px; background:var(--surface); color:var(--ink); padding:7px; margin:6px 0; }
+#br-fields small,#br-fields h3 { font:inherit; color:var(--muted); }
+#bi-app #br-insert-cell { width:100%; margin:2px 0 10px; color:var(--br-accent); background:var(--br-tint); padding:8px; font:inherit; font-weight:600; border:1px solid transparent; border-radius:5px; cursor:pointer; }
+#bi-app #br-insert-cell:hover { border-color:currentColor; }
+#bi-app #bc-dialog { width:min(450px,94vw); padding:20px; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:10px; margin:auto; max-height:90dvh; font:14px/1.45 var(--workspace-font); box-shadow:0 15px 64px #00132645; }
+#bc-dialog::backdrop { background:#07152c70; }
+#bc-dialog form { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); }
+#bc-dialog :is(h2,h3,p) { margin:0; letter-spacing:normal; }
+#bc-dialog h2 { font-size:18px; }
+#bc-dialog h3 { font-size:14px; }
+#bc-dialog p,#bc-list { color:var(--muted); font-size:13px; }
+#bc-dialog .bc-grid { display:grid; grid-template-columns:2fr 1fr; gap:12px; }
+#bc-dialog label { display:grid; gap:5px; min-width:0; font-size:13px; }
+#bc-dialog :is(button,input,select) { background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:5px; padding:8px 10px; font:inherit; min-width:0; }
+#bc-dialog button { cursor:pointer; }
+#bc-dialog footer { display:flex; justify-content:end; gap:10px; }
+#bc-dialog #bc-add { background:#185dbc; color:white; }
+#bc-dialog #bc-list { overflow:auto; max-height:24dvh; }
+#bc-dialog #bc-list button { display:block; border:0; width:100%; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#bc-dialog #bc-list strong { display:inline-block; width:68px; }
+#bc-dialog #bc-value,#bc-dialog #bc-list button:hover { background:var(--br-tint); color:var(--br-accent); }
+#bc-dialog #bc-value { white-space:pre-wrap; padding:10px; max-height:14dvh; overflow:auto; overflow-wrap:anywhere; }
+#br-fields h3 { font-weight:650; margin:16px 0 3px; }
+#bi-app #br-fields .br-ref { display:grid; text-align:left; grid-template-columns:22px 1fr; gap:2px; cursor:grab; overflow-wrap:anywhere; }
+#br-fields .br-ref i { grid-row:span 3; color:var(--bi-book); font-size:18px; }
+#br-fields .br-ref span { font:11px monospace; color:var(--br-accent); }
+#bi-app #br-fields .br-ref:hover { border-color:var(--br-accent); background:var(--br-tint); }
+#bd-area.br-accept { outline:2px dashed var(--bi-design); background:#185abd0c; }
+#bi-audience { border-block:1px solid var(--line); margin:10px 0; padding:8px 0; }
+#bi-audience summary { font-weight:650; }
+#bi-audience-form { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:end; }
+#bi-audience-form label { min-width:0; display:grid; gap:4px; font-size:12px; }
+#bi-audience-form :is(select,input) { width:100%; min-width:0; }
+#bi-audience-people { grid-column:1/-1; }
+#bi-audience-status { color:var(--bi-book); font-size:12px; }
+@container report (max-width:960px) { #br-fields { position:absolute; inset:0 auto 0 0; width:215px; z-index:10; box-shadow:var(--shadow); } }
+#bi-app #bi-period { background:var(--surface); border-bottom:1px solid var(--line); font:12px var(--workspace-font); padding:8px 12px; flex:none; }
+#bp-loop,#bp-result,#bp-window,#bp-loop label,#bp-granular,#bi-period-toggle { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+#bp-loop label,#bp-granular { font-weight:600; }
+#bp-result { color:var(--muted); margin-top:7px; }
+#bp-granular { color:var(--bi-accent); margin-left:auto; text-decoration:none; }
+#bp-granular svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.7; }
+#bi-period progress { width:100px; accent-color:var(--bi-accent); }
+#bi-app #bi-period :is(button,input,select) { border-radius:4px; padding:5px 9px; background:var(--surface); border:1px solid var(--line); color:var(--ink); font:inherit; min-width:0; }
+#bi-app #bi-period button { font-weight:600; }
+#bi-app #bi-period button:hover { background:var(--bi-tint); }
+#bi-app #bi-period #bp-go,#bi-app #bi-period-toggle[aria-expanded=true] { background:var(--bi-accent); color:var(--surface); }
+#bp-day { margin-left:auto; }
+#bp-batch { width:70px; }
+#bi-app.bi-period-active #bi-export [data-export^=xlsx] { display:none; }

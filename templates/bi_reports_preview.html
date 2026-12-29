@@ -6,11 +6,11 @@
 <section class="phase-preview" aria-labelledby="phase-title">
     <div class="phase-preview-hero">
         <div class="phase-preview-intro">
-            <p class="phase-status">Phase 3 · Upcoming</p>
+            <p class="phase-status">Business Intelligence</p>
             <h1 id="phase-title">BI Reports</h1>
-            <p>Build dashboards and detailed reports from logical-flow outputs. Explore the underlying rows in a spreadsheet-like view, highlight exceptions, and export results.</p>
+            <p>Prepare data, calculate results across sheets, design a report and preview each page before sharing. Ask your administrator for Business Intelligence access.</p>
             <div class="phase-preview-links">
-                <a class="button" href="/dashboard">Open the SQL workbench <span aria-hidden="true">↗</span></a>
+                {% if not user.is_authenticated %}<a class="button" href="{% url 'login' %}?next={% url 'business_intelligence' %}">Sign in to BI Reports <span aria-hidden="true">↗</span></a>{% endif %}
                 <a class="quiet-link" href="/workflow">Phase 2 · Workflow Manager <span aria-hidden="true">→</span></a>
             </div>
         </div>
@@ -32,10 +32,10 @@
             <p class="phase-report-note">Conditional formatting highlights sales below target.</p>
         </figure>
     </div>
-    <ul class="phase-capabilities" role="list" aria-label="Planned BI Reports features">
-        <li><h2>Build dashboards</h2><p>Connect summaries and detailed reports to named outputs from logical flows.</p></li>
-        <li><h2>Explore the details</h2><p>Filter and sort rows in interactive spreadsheet-like views. Apply conditional formatting to flag values that need attention.</p></li>
-        <li><h2>Export results</h2><p>Export report data for sharing or further analysis.</p></li>
+    <ul class="phase-capabilities" role="list" aria-label="BI Reports features">
+        <li><h2>Prepare data</h2><p>Load an Oracle query, filter rows and choose columns to share.</p></li>
+        <li><h2>Calculate</h2><p>Add formulas and format cells in a workbook.</p></li>
+        <li><h2>Design and preview</h2><p>Arrange headings, charts, images and tables. Check each page and download Excel, PDF or JPEG.</p></li>
     </ul>
 </section>
 {% endblock %}

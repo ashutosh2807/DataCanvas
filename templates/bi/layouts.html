@@ -1,0 +1,55 @@
+<dialog id="bl-dialog" aria-labelledby="bl-title">
+    <header>
+        <h2 id="bl-title">Report layouts</h2>
+        <button id="bl-save" type="button">Save this design as a layout</button>
+        <button id="bl-close" type="button" aria-label="Close report layouts">×</button>
+    </header>
+    <div class="bl-main">
+        <nav id="bl-list" aria-label="Choose a report layout"></nav>
+        <section class="bl-paper">
+            <div class="bl-caption">
+                <strong id="bl-name"></strong>
+                <button id="bl-prev" aria-label="Previous layout page">‹</button>
+                <span id="bl-count"></span>
+                <button id="bl-next" aria-label="Next layout page">›</button>
+            </div>
+            <div class="bl-view">
+                <img id="bl-image" alt="Example of the selected layout">
+                <span id="bl-loading" role="status"></span>
+            </div>
+            <small id="bl-note"></small>
+        </section>
+        <section class="bl-options">
+            <h3>Set up your pages</h3>
+            <label>Placement<select id="bl-place">
+                <option value="replace">Replace the entire design</option>
+                <option value="after">Insert after this page</option>
+                <option value="page">Replace this page only</option>
+            </select></label>
+            <small id="bl-placement"></small>
+            <label id="bl-dates">Report date<select id="bl-date"></select></label>
+            <label id="bl-logo-label">Logo <input id="bl-logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+            <div id="bl-links"></div>
+            <small id="bl-data-tip"></small>
+        </section>
+    </div>
+    <footer>
+        <span id="bl-error" role="alert"></span>
+        <button id="bl-cancel" type="button">Cancel</button>
+        <button id="bl-use" type="button">Use layout</button>
+    </footer>
+</dialog>
+<dialog id="bl-store" aria-labelledby="bl-store-heading">
+    <form>
+        <h2 id="bl-store-heading">Save a reusable layout</h2>
+        <label>Layout name<input id="bl-label" required maxlength="64" autocomplete="off"></label>
+        <label>Pages<select id="bl-source"><option value="all">All design pages</option><option value="one">Current page</option></select></label>
+        <p>Saved in this browser for your account. Fixed text, headings and formatting are included. Review them for confidential information first.</p>
+        <p>Manual rows are cleared. Linked tables, fields and charts must be connected again. Images become placeholders.</p>
+        <footer>
+            <span id="bl-store-error" role="alert"></span>
+            <button type="button" id="bl-back">Cancel</button>
+            <button type="submit" id="bl-create">Save layout</button>
+        </footer>
+    </form>
+</dialog>

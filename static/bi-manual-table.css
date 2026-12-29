@@ -1,0 +1,40 @@
+#bi-app #bm-dialog {
+    box-sizing:border-box; width:min(820px,96vw); margin:auto; padding:0; overflow:auto;
+    border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink);
+    box-shadow:0 20px 80px #081b334d; font:14px/1.45 var(--workspace-font); max-height:94dvh;
+}
+#bm-dialog[open] { display:flex; flex-direction:column; }
+#bm-dialog :is(.bm-top,.bm-controls,.bm-actions) {
+    display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:12px 18px;
+}
+#bm-dialog .bm-top { border-bottom:1px solid var(--line); }
+#bm-dialog strong { font-size:17px; }
+#bm-dialog p { margin:14px 18px 0; }
+#bm-dialog :is(p,small,#bm-size) { color:var(--muted); font-size:13px; }
+#bm-dialog :is(#bm-close,#bm-insert) { margin-left:auto; }
+#bi-app #bm-dialog :is(select,button) {
+    font:inherit; font-size:13px; font-weight:550; padding:7px 12px; color:var(--ink);
+    background:var(--surface-soft); border:1px solid var(--line); border-radius:5px; width:auto; max-width:100%;
+}
+#bi-app #bm-dialog button:enabled:hover { border-color:#5687db; }
+#bi-app #bm-dialog #bm-apply { color:white; background:#215cb7; border-color:#215cb7; }
+#bm-dialog .bm-scroll { margin:2px 18px; overflow:auto; min-height:110px; border:1px solid var(--line); border-radius:5px; }
+#bm-dialog table { width:100%; border-spacing:0; border-collapse:separate; color:inherit; }
+#bm-dialog :is(td,th) { padding:0; border:0; border-right:1px solid var(--line); border-bottom:1px solid var(--line); }
+#bm-dialog th { min-width:46px; font-size:12px; font-weight:500; color:var(--muted); background:var(--surface-soft); }
+#bm-dialog tr:first-child > * { position:sticky; top:0; background:var(--surface-soft); z-index:1; }
+#bi-app #bm-dialog td input {
+    font:inherit; color:inherit; background:transparent; border:none; width:100%; box-sizing:border-box;
+    border-radius:0; box-shadow:none; padding:9px 11px; min-width:140px; outline:none;
+}
+#bi-app #bm-dialog tr:first-child input { font-weight:650; background:#4881d417; }
+#bm-dialog .bm-active { outline:2px solid #518aee; outline-offset:-2px; }
+#bm-dialog .bm-actions { padding-block:16px; }
+#bm-dialog #bm-info { flex:1 1 185px; }
+#bm-dialog #bm-info.bm-error { color:var(--danger,#d94b56); }
+#bi-app #bd-edit-cells { color:var(--br-accent); background:var(--br-tint); width:100%; }
+@media(max-width:620px) {
+    #bm-dialog .bm-controls { gap:4px; }
+    #bi-app #bm-dialog :is(select,button) { padding:6px 8px; }
+    #bm-dialog #bm-insert { margin-left:0; }
+}

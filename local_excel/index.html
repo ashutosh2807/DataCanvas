@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gridbook — Canvas Spreadsheet</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell" aria-label="Gridbook spreadsheet application">
+      <header class="topbar">
+        <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <div class="document-title">
+          <input id="workbook-name" value="Quarterly Budget" aria-label="Workbook name" />
+          <span class="save-state"><i></i> Saved to browser</span>
+        </div>
+        <nav class="top-actions" aria-label="Workbook actions">
+          <button class="icon-button" id="undo" title="Undo" aria-label="Undo">↶</button>
+          <button class="icon-button" id="redo" title="Redo" aria-label="Redo">↷</button>
+          <button class="share-button">Share <span>⌄</span></button>
+          <button class="avatar" aria-label="Account">AP</button>
+        </nav>
+      </header>
+
+      <section class="ribbon" aria-label="Spreadsheet tools">
+        <div class="tab-row">
+          <button class="tab active">Home</button>
+          <button class="tab">Insert</button>
+          <button class="tab">Formulas</button>
+          <button class="tab">Data</button>
+          <button class="tab">View</button>
+        </div>
+        <div class="tool-row">
+          <div class="tool-group history-tools">
+            <button id="copy-button" class="toolbar-button" title="Copy selected cells">Copy</button>
+            <button id="paste-button" class="toolbar-button" title="Paste">Paste</button>
+          </div>
+          <div class="tool-divider"></div>
+          <div class="tool-group font-tools">
+            <select id="font-name" aria-label="Font family"><option>Calibri</option><option>Arial</option><option>Georgia</option></select>
+            <select id="font-size" aria-label="Font size"><option>11</option><option>10</option><option>12</option><option>14</option><option>16</option></select>
+            <button class="format-button" data-format="bold" title="Bold"><b>B</b></button>
+            <button class="format-button italic" data-format="italic" title="Italic">I</button>
+            <button class="format-button underline" data-format="underline" title="Underline">U</button>
+            <button class="format-button fill-button" data-format="fill" title="Fill color"><span></span>▾</button>
+            <button class="format-button font-color" data-format="color" title="Font color">A<span></span></button>
+          </div>
+          <div class="tool-divider"></div>
+          <div class="tool-group align-tools">
+            <button class="format-button" data-format="align-left" title="Align left">≡</button>
+            <button class="format-button" data-format="align-center" title="Align center">≡</button>
+            <button class="format-button" data-format="align-right" title="Align right">≡</button>
+            <button class="format-button" data-format="currency" title="Currency format">₹</button>
+            <button class="format-button" data-format="percent" title="Percentage format">%</button>
+          </div>
+          <div class="tool-divider"></div>
+          <div class="tool-group formula-tools">
+            <button id="auto-sum" class="toolbar-button" title="Insert sum formula">Σ AutoSum</button>
+            <button id="chart-button" class="toolbar-button" title="Charts are coming soon">▥ Chart</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="formula-strip" aria-label="Formula bar">
+        <div id="name-box" class="name-box" title="Selected cell">A1</div>
+        <span class="formula-symbol">fx</span>
+        <input id="formula-input" autocomplete="off" spellcheck="false" aria-label="Formula bar" placeholder="Enter a value or formula" />
+        <span id="formula-status" class="formula-status">Ready</span>
+      </section>
+
+      <section class="sheet-stage">
+        <div id="canvas-scroller" class="canvas-scroller" tabindex="0" aria-label="Spreadsheet grid. Use arrow keys to navigate and enter to edit.">
+          <canvas id="spreadsheet-canvas"></canvas>
+          <input id="cell-editor" aria-label="Cell editor" autocomplete="off" spellcheck="false" />
+        </div>
+      </section>
+
+      <footer class="statusbar">
+        <div class="sheet-tabs">
+          <button id="add-sheet" title="New sheet">+</button>
+          <button class="sheet-tab active">Budget</button>
+          <button class="sheet-tab">Forecast</button>
+          <button class="all-sheets" title="All sheets">☰</button>
+        </div>
+        <div class="status-info"><span id="selection-summary">Ready</span><span>•</span><span>100%</span><input aria-label="Zoom" type="range" min="70" max="140" value="100" /></div>
+      </footer>
+    </main>
+    <!-- Local UMD build keeps the workbook functional when the browser has no CDN access. -->
+    <script defer src="./node_modules/hyperformula/dist/hyperformula.full.min.js"></script>
+    <script defer src="./app.js"></script>
+  </body>
+</html>

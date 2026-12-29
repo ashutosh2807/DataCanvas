@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -8,11 +9,13 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connections
+from django.db import OperationalError, connections
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 
-from .models import Entry, StorageQuota, TransferReceipt
+from .models import Entry, FileVersion, StorageQuota, TransferReceipt
+from .recovery import recovery_path
+from .services import blob_path, remove_unreferenced, stage_blob
 
 
 class TransferReceiptTests(TestCase):
@@ -114,6 +117,38 @@ class TransferReceiptTests(TestCase):
 
 
 class ConcurrentTransferReceiptTests(TransactionTestCase):
+    @patch("drive.services.sleep")
+    def test_cleanup_rechecks_both_tables_and_preserves_unverified_uploads(self, sleep):
+        self.enterContext(override_settings(
+            DRIVE_STORAGE_ROOT=self.enterContext(TemporaryDirectory()),
+            DRIVE_RECOVERY_ROOT=self.enterContext(TemporaryDirectory()),
+        ))
+        staged, size = stage_blob([b"Concurrent transfer"], 100)
+        paths = (blob_path(staged), recovery_path(staged))
+        cause = sqlite3.OperationalError("database table is locked")
+        cause.sqlite_errorcode = sqlite3.SQLITE_LOCKED_SHAREDCACHE
+        lock = OperationalError(str(cause))
+        lock.__cause__ = cause
+        with patch.object(FileVersion.objects, "filter", side_effect=lock), self.assertLogs("drive.services", "ERROR"):
+            remove_unreferenced([staged])
+        self.assertGreater(sleep.call_count, 0)
+        self.assertLess(sum(call.args[0] for call in sleep.call_args_list), 1)
+        self.assertTrue(all(path.is_file() for path in paths))
+
+        # A competing upload may publish between attempts. Check Entry again
+        # even though it succeeded before the FileVersion query hit the lock.
+        owner = get_user_model().objects.create_user("upload-owner")
+        orphan, _ = stage_blob([b"Duplicate"], 100)
+        sleep.side_effect = lambda _: Entry.objects.create(
+            owner=owner, section="drive", kind="file", name="notes.txt", name_key="notes.txt",
+            blob_id=staged, size=size,
+        )
+        with patch.object(FileVersion.objects, "filter", side_effect=[lock, FileVersion.objects.none()]):
+            remove_unreferenced(iter([staged, orphan]))
+        self.assertTrue(all(path.is_file() for path in paths))
+        self.assertFalse(blob_path(orphan).exists())
+        self.assertFalse(recovery_path(orphan).exists())
+
     @patch("drive.views.upload_scanner", return_value=("defender", "scanner"))
     @patch("drive.upload_checks.scan_upload")
     def test_two_upload_requests_for_one_token_publish_only_once(self, scan, _scanner):

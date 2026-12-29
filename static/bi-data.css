@@ -1,0 +1,122 @@
+/* Data sources and workbook field usage */
+#bi-app #bi-data #bi-fields {
+    width:clamp(268px,21vw,344px); padding:12px; gap:9px; border-left:1px solid var(--line);
+    position:static; box-shadow:none; z-index:auto;
+}
+#bi-source-tabs { display:grid; grid-template-columns:1fr 1fr; background:var(--surface-soft); padding:3px; border:1px solid var(--line); border-radius:5px; }
+#bi-app #bi-data #bi-source-tabs button { font-size:12px; font-weight:500; color:var(--muted); background:transparent; border:none; }
+#bi-app #bi-data #bi-source-tabs button:is(:hover,[aria-pressed=true]) {
+    color:var(--bi-accent); background:var(--surface); box-shadow:0 1px 3px #162e4021;
+}
+#bi-app #bi-data #bi-field-search { width:100%; padding:7px 9px; }
+#bi-app #bi-field-list { min-height:130px; overscroll-behavior:contain; }
+#bi-app #bi-field-list details + details { border-top:1px solid var(--line); }
+#bi-app #bi-field-list summary {
+    width:100%; justify-content:flex-start; gap:8px; padding:8px; border:0;
+    border-radius:3px; font-weight:500; overflow:hidden;
+}
+#bi-app #bi-field-list summary::before {
+    content:""; width:6px; height:6px; flex:none; transform:rotate(45deg);
+    border-top:1.5px solid currentColor; border-right:1.5px solid currentColor;
+}
+#bi-app #bi-field-list details[open] summary::before { transform:rotate(135deg) translate(-1px,1px); }
+#bi-app #bi-field-list details[data-current] summary { background:var(--bi-tint); box-shadow:inset 3px 0 var(--bi-accent); }
+#bi-field-list summary span { flex:1; min-width:0; }
+#bi-field-list summary :is(strong,small) { display:block; overflow:hidden; text-overflow:ellipsis; }
+#bi-field-list summary strong { font-weight:600; }
+#bi-field-list summary small { font-weight:400; }
+#bi-field-list em { margin-left:auto; font-style:normal; font-size:11px; color:var(--bi-accent); font-weight:600; }
+#bi-app #bi-field-list .bi-source-actions:not(:empty) { display:flex; flex-wrap:wrap; gap:4px; margin:4px 0; }
+#bi-app #bi-field-list .bi-source-actions button {
+    width:auto; font-size:12px; font-weight:500; padding:4px 6px;
+    color:var(--workspace-focus); background:transparent; border:1px solid var(--line);
+}
+#bi-app #bi-field-list .bi-source-actions button:hover { background:var(--workspace-tint); border-color:var(--workspace-focus); }
+#bi-field-list .bi-source-columns { padding:3px 0 6px; }
+#bi-app #bi-field-list .bi-source-columns > * {
+    display:flex; align-items:center; width:100%; gap:7px;
+    font-size:12px; white-space:nowrap; padding:5px 8px; border:0;
+}
+#bi-field-list .bi-source-columns i {
+    flex:none; display:grid; place-content:center; width:13px; height:13px;
+    background:var(--surface); border:1px solid var(--line); border-radius:3px; font:700 10px var(--workspace-font);
+}
+#bi-field-list .bi-source-columns [data-used=true] i { color:white; background:#10775d; border-color:#10775d; }
+#bi-field-list .bi-source-columns [data-used=false] span { color:var(--muted); }
+#bi-field-list .bi-source-columns span { overflow:hidden; text-overflow:ellipsis; }
+#bi-field-profile { max-height:38%; overflow:auto; flex:none; }
+#bi-field-profile h3 { margin-bottom:6px; font-size:13px; }
+#bi-field-profile dl { margin-top:8px; }
+#bi-app #bi-data #bi-data-table { max-width:100%; }
+@media (max-width:1120px) {
+    #bi-app #bi-data #bi-fields { width:248px; padding:9px; }
+    #bi-data-body:has(#bi-prepare:not([hidden])) { flex-wrap:wrap; overflow:auto; }
+    #bi-data-body #bi-prepare:not([hidden]) { min-height:195px; flex-basis:100%; max-height:37%; border-bottom:1px solid var(--line); }
+}
+@media (max-width:850px) {
+    #bi-app #bi-data #bi-fields { width:min(298px,95%); position:absolute; z-index:3; inset:0 0 0 auto; box-shadow:var(--shadow); }
+    #bi-data-body:has(#bi-prepare:not([hidden])) { flex-wrap:nowrap; }
+    #bi-data-body #bi-prepare:not([hidden]) { flex-basis:auto; }
+}
+
+/* Relationship editor */
+#ds-panels #ds-joins { max-width:none; }
+#bi-datasets #ds-joins > .ds-row { align-items:end; }
+#bi-datasets #ds-joins h4 { align-self:center; }
+#bi-datasets #ds-candidate-label { font-size:12px; }
+#bi-datasets #ds-candidate { width:min(28vw,360px); font-size:13px; }
+#bi-datasets #ds-join-hint { color:var(--ink); max-width:none; margin:12px 0; }
+#bi-datasets #ds-join-help { max-width:none; margin:10px 0 14px; }
+#ds-map {
+    --model-link:#147660;
+    --model-fill:color-mix(in srgb,var(--model-link) 10%,var(--surface));
+    --model-dot:color-mix(in srgb,var(--muted) 23%,transparent);
+    background-color:var(--surface-soft);
+    background-image:radial-gradient(circle,var(--model-dot) 1px,transparent 1px);
+    background-size:16px 16px;
+    border:1px solid var(--line); border-radius:5px; overflow:auto;
+    max-height:clamp(250px,42dvh,520px); overscroll-behavior:contain;
+}
+[data-theme=dark] #ds-map { --model-link:#7bdec3; }
+.bm-scene {
+    width:max-content; min-width:100%; padding:24px; position:relative; min-height:240px;
+    display:flex; align-items:center; justify-content:center;
+}
+.bm-scene svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.bm-scene path { fill:none; stroke:var(--model-link); stroke-width:2.2px; }
+.bm-branch { display:flex; align-items:center; }
+.bm-children:not(:empty) { margin-left:124px; display:grid; gap:20px; }
+.bm-card {
+    width:clamp(208px,19vw,306px); overflow:hidden; position:relative; border-radius:6px;
+    background:var(--surface); border:1px solid var(--line); box-shadow:0 2px 5px #20324117;
+}
+.bm-card.bm-candidate { border:1px dashed var(--muted); }
+.bm-card header { display:grid; gap:2px; padding:10px 12px; background:var(--model-fill); border-bottom:1px solid var(--line); }
+.bm-card header strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#bi-datasets .bm-card header small { font-weight:600; color:var(--model-link); }
+.bm-cols { max-height:175px; padding:4px 0; overflow:auto; position:relative; }
+#bi-datasets .bm-cols button {
+    display:flex; width:100%; align-items:center; text-align:left; gap:8px; min-height:29px; user-select:none;
+    white-space:nowrap; font:400 12px var(--workspace-font); border:0; border-radius:0; padding:5px 12px; cursor:crosshair;
+}
+.bm-cols button::before { content:""; flex:none; width:7px; height:7px; border-radius:50%; border:1px solid var(--muted); }
+.bm-cols button :is(span,small) { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.bm-cols button small { margin-left:auto; }
+#bi-datasets .bm-cols button.bm-key { background:var(--model-fill); color:var(--model-link); font-weight:600; }
+.bm-cols button.bm-key::before { background:var(--model-link); border-color:var(--model-link); }
+#bi-datasets .bm-cols button:is(:hover,[aria-pressed=true],.bm-target) { background:var(--model-link); color:var(--surface); }
+#bi-datasets .bm-cols button:is(:hover,[aria-pressed=true],.bm-target)::before { border-color:var(--surface); }
+#bi-datasets .bm-cols button:is(:hover,[aria-pressed=true],.bm-target) small { color:inherit; }
+#bi-datasets .bm-cols button:focus-visible { outline-offset:-2px; }
+#bi-datasets .bm-label {
+    position:absolute; transform:translate(-50%,-50%); padding:4px 10px; border-radius:14px;
+    font-size:12px; color:var(--model-link); border-color:var(--model-link);
+}
+#bi-datasets #ds-join-rows .ds-line:focus-within { box-shadow:inset 3px 0 #e1ad09; padding-left:10px; }
+@media (max-width:720px) {
+    #bi-datasets #ds-candidate { width:min(55vw,320px); }
+    #bi-datasets #ds-joins .ds-grow { flex-basis:100%; }
+    .bm-children:not(:empty) { margin-left:82px; }
+    .bm-card { width:185px; }
+    .bm-scene { padding:14px; }
+}

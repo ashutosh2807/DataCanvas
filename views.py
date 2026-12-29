@@ -123,23 +123,11 @@ def workflow_preview(request):
 
 
 def bi_reports_preview(request):
+    from organization.access import can_access
+
+    if can_access(request.user, Section.BI):
+        return redirect("business_intelligence")
     return render(request, "bi_reports_preview.html", {"phase": 3})
-
-
-def _section_workspace(request, section):
-    from organization.access import can_access, can_manage
-
-    if not can_access(request.user, section):
-        raise PermissionDenied("You do not have access to this section.")
-    return render(request, "section_workspace.html", {
-        "section": section,
-        "section_manager": can_manage(request.user, section),
-    })
-
-
-@login_required
-def business_intelligence(request):
-    return _section_workspace(request, "bi")
 
 
 def manual_diagram(request):

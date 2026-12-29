@@ -1,0 +1,212 @@
+<div class="sheet-ribbon">
+    <div role="tablist" aria-label="Workbook ribbon">
+        <button type="button" role="tab" id="sheet-tab-home" aria-controls="sheet-home-panel" aria-selected="true" tabindex="0">Home</button>
+        <button type="button" role="tab" id="sheet-tab-formulas" aria-controls="sheet-formulas-panel" aria-selected="false" tabindex="-1">Formulas</button>
+        <button type="button" role="tab" id="sheet-tab-data" aria-controls="sheet-data-panel" aria-selected="false" tabindex="-1">Data</button>
+        <button type="button" role="tab" id="sheet-tab-view" aria-controls="sheet-view-panel" aria-selected="false" tabindex="-1">View</button>
+    </div>
+    <button type="button" id="sheet-fold" title="Collapse ribbon (Ctrl+F1)" aria-label="Collapse ribbon" aria-expanded="true" aria-keyshortcuts="Control+F1"><svg viewBox="0 0 20 20"><path d="m5 12 5-5 5 5"/></svg></button>
+</div>
+<div id="sheet-home-panel" class="sheet-tools" role="tabpanel" aria-labelledby="sheet-tab-home">
+    <div class="sheet-group" role="group" aria-label="History">
+        <div>
+            <button type="button" id="sheet-undo" title="Undo (Ctrl+Z)" aria-label="Undo">
+                <svg viewBox="0 0 20 20"><path d="M7 3 3 7l4 4M3 7h9a5 5 0 0 1 0 10H8"/></svg>
+            </button>
+            <button type="button" id="sheet-redo" title="Redo (Ctrl+Y)" aria-label="Redo">
+                <svg viewBox="0 0 20 20"><path d="m13 3 4 4-4 4m4-4H8a5 5 0 0 0 0 10h4"/></svg>
+            </button>
+        </div>
+        <span>History</span>
+    </div>
+    <div class="sheet-group" role="group" aria-label="Clipboard">
+        <div>
+            <button type="button" id="sheet-copy" title="Copy selection (Ctrl+C)" aria-label="Copy">
+                <svg viewBox="0 0 20 20"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v1"/></svg>
+            </button>
+            <button type="button" id="sheet-paste" title="Paste (Ctrl+V)" aria-label="Paste">
+                <svg viewBox="0 0 20 20"><rect x="7" y="2" width="6" height="4" rx="1"/><path d="M7 4H4v14h12V4h-3M7 10h6m-6 4h4"/></svg>
+            </button>
+        </div>
+        <span>Clipboard</span>
+    </div>
+    <div class="sheet-group" role="group" aria-label="Font">
+        <div>
+            <select data-style="font" aria-label="Font family">
+                <option value="">Segoe UI</option><option>Calibri</option><option>Arial</option><option>Georgia</option>
+            </select>
+            <select data-style="size" aria-label="Font size">
+                <option>10</option><option selected>11</option><option>12</option><option>14</option><option>16</option>
+            </select>
+            <button type="button" data-style="bold" title="Bold (Ctrl+B)" aria-label="Bold"><b>B</b></button>
+            <button type="button" data-style="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i>I</i></button>
+            <button type="button" data-style="underline" title="Underline (Ctrl+U)" aria-label="Underline"><u>U</u></button>
+            <label class="sheet-color" title="Text color">
+                A<input type="color" data-style="color" aria-label="Text color" value="#1c4d33">
+            </label>
+            <label class="sheet-color" title="Fill color">
+                <svg viewBox="0 0 20 20"><path d="m3 9 7-7 6 6-7 7-6-6ZM5 1l5 5M3 9h12m2 3-1 2a1.25 1.25 0 1 0 2 0l-1-2Z"/></svg>
+                <input type="color" data-style="fill" aria-label="Fill color" value="#fff3c4">
+            </label>
+        </div>
+        <span>Font</span>
+    </div>
+    <div class="sheet-group" role="group" aria-label="Alignment">
+        <div>
+            <button type="button" data-style="align" value="left" title="Align left" aria-label="Align left">
+                <svg viewBox="0 0 20 20"><path d="M3 4h14M3 8h9M3 12h14M3 16h9"/></svg>
+            </button>
+            <button type="button" data-style="align" value="center" title="Center" aria-label="Center">
+                <svg viewBox="0 0 20 20"><path d="M3 4h14M6 8h8M3 12h14M6 16h8"/></svg>
+            </button>
+            <button type="button" data-style="align" value="right" title="Align right" aria-label="Align right">
+                <svg viewBox="0 0 20 20"><path d="M3 4h14M8 8h9M3 12h14M8 16h9"/></svg>
+            </button>
+        </div>
+        <span>Alignment</span>
+    </div>
+    <div class="sheet-group" role="group" aria-label="Number and style">
+        <div>
+            <select data-style="format" aria-label="Number format">
+                <option value="">General</option>
+                <option value="number">Number</option>
+                <option value="currency">₹ Currency</option>
+                <option value="percent">% Percent</option>
+            </select>
+            <button type="button" id="sheet-clear" title="Clear formatting" aria-label="Clear formatting">
+                <svg viewBox="0 0 20 20"><path d="M3 5V3h12v2M9 3 6 16H3m3 0h3m3-5 5 5m0-5-5 5"/></svg>
+            </button>
+        </div>
+        <span>Number &amp; style</span>
+    </div>
+    <div class="sheet-group" role="group" aria-label="Editing">
+        <div>
+            <button type="button" id="sheet-fill" title="Fill selection down from its top row (Ctrl+D)" aria-label="Fill down">
+                <svg viewBox="0 0 20 20"><path d="M3 3h14v4H3zM10 7v10m-4-4 4 4 4-4"/></svg>
+            </button>
+            <button type="button" id="sheet-sum" title="Sum the selection or the column above"><b>Σ</b> AutoSum</button>
+        </div>
+        <span>Editing</span>
+    </div>
+</div>
+<div id="sheet-formulas-panel" class="sheet-tools" role="tabpanel" aria-labelledby="sheet-tab-formulas" hidden>
+    <div class="sheet-group" id="sheet-parameter-group" hidden>
+        <div>
+            <select id="sheet-parameter" aria-label="Insert report parameter" title="Insert the current parameter as text in this cell"></select>
+        </div>
+        <span>Report parameters</span>
+    </div>
+    <div class="sheet-group" role="group" aria-label="Quick calculation">
+        <div>
+            <button type="button" data-summary="SUM" title="Calculate SUM below the selection"><b>Σ</b> Sum</button>
+            <button type="button" data-summary="AVERAGE" title="Calculate AVERAGE below the selection">Average</button>
+            <button type="button" data-summary="COUNT" title="Calculate COUNT below the selection">Count</button>
+            <button type="button" data-summary="MIN" title="Calculate MIN below the selection">Min</button>
+            <button type="button" data-summary="MAX" title="Calculate MAX below the selection">Max</button>
+        </div>
+        <span>Quick calculation</span>
+    </div>
+    <div class="sheet-group" role="group" aria-label="Function library">
+        <div>
+            <button type="button" data-functions="Lookup &amp; arrays" aria-haspopup="dialog">Lookup</button>
+            <button type="button" data-functions="Text" aria-haspopup="dialog">Text</button>
+            <button type="button" data-functions="Date &amp; time" aria-haspopup="dialog">Date &amp; time</button>
+            <button type="button" data-functions="Logical &amp; information" aria-haspopup="dialog">Logical</button>
+            <button type="button" data-functions="Financial" aria-haspopup="dialog">Financial</button>
+            <button type="button" data-functions="Statistics" aria-haspopup="dialog">Statistics</button>
+            <button type="button" data-functions="Math &amp; other" aria-haspopup="dialog">Math</button>
+        </div>
+        <span>Function library</span>
+    </div>
+</div>
+<div id="sheet-data-panel" class="sheet-tools" role="tabpanel" aria-labelledby="sheet-tab-data" hidden>
+    <div class="sheet-group" role="group" aria-label="Linked data">
+        <div>
+            <button type="button" id="book-insert" aria-haspopup="dialog" title="Insert rows, a summary or a pivot at the selected cell">
+                <svg viewBox="0 0 20 20"><rect x="2" y="3" width="14" height="13" rx="2"/><path d="M2 7h14M7 7v9M14 11v7m-3.5-3.5h7"/></svg>
+                Insert dataset
+            </button>
+        </div>
+        <span>Linked data</span>
+    </div>
+    <div class="sheet-group" role="group" aria-label="Summarize selection">
+        <div>
+            <button type="button" id="book-group-cells" aria-haspopup="dialog" title="Summarize selected cells on a new sheet">
+                <svg viewBox="0 0 20 20"><path d="M2 3h16M2 10h16M2 17h16M5 6.5h5M5 13.5h5M14 6.5h4M14 13.5h4"/></svg>
+                Group by
+            </button>
+            <button type="button" id="book-pivot-cells" aria-haspopup="dialog" title="Pivot selected cells on a new sheet">
+                <svg viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M2 8h16M7 3v14M14 10v3h-4m2-2-2 2 2 2"/></svg>
+                Pivot table
+            </button>
+        </div>
+        <span>Summarize selection</span>
+    </div>
+    <small id="book-guide">Select a range with headings to group or pivot rows.</small>
+</div>
+<div id="sheet-view-panel" class="sheet-tools" role="tabpanel" aria-labelledby="sheet-tab-view" hidden>
+    <div class="sheet-group" role="group" aria-label="Display">
+        <div>
+            <label><input id="sheet-lines" type="checkbox" checked> Gridlines</label>
+            <label><input id="sheet-show-formulas" type="checkbox"> Show formulas</label>
+        </div>
+        <span>Display</span>
+    </div>
+    <div class="sheet-group" role="group" aria-label="Navigate">
+        <div>
+            <button type="button" id="sheet-first"><svg viewBox="0 0 20 20"><path d="M3 3v14M7 10h10M12 5l-5 5 5 5"/></svg>First cell</button>
+            <button type="button" id="sheet-last"><svg viewBox="0 0 20 20"><path d="M17 3v14M3 10h10M8 5l5 5-5 5"/></svg>Last used cell</button>
+        </div>
+        <span>Navigate</span>
+    </div>
+    <div class="sheet-group" role="group" aria-label="Zoom">
+        <div>
+            <button type="button" id="sheet-reset-zoom"><svg viewBox="0 0 20 20"><path d="M15 9a6 6 0 1 1-12 0 6 6 0 1 1 12 0Zm-2 4 5 5"/></svg>Reset to 100%</button>
+        </div>
+        <span>Zoom</span>
+    </div>
+</div>
+<div class="sheet-formula">
+    <input id="sheet-name" aria-label="Cell address or range" title="Go to a cell or range, such as A1 or B2:C5" spellcheck="false" value="A1">
+    <button type="button" id="sheet-cancel" aria-label="Cancel edit" title="Cancel edit (Esc)" disabled><svg viewBox="0 0 20 20"><path d="M5 5l10 10M5 15 15 5"/></svg></button>
+    <button type="button" id="sheet-accept" aria-label="Accept edit" title="Accept edit (Enter)" disabled><svg viewBox="0 0 20 20"><path d="m3 10 5 5 9-10"/></svg></button>
+    <button type="button" id="sheet-functions" title="Browse and insert functions (Shift+F3)" aria-label="Browse functions" aria-keyshortcuts="Shift+F3" aria-haspopup="dialog"><i>ƒx</i> Functions</button>
+    <textarea id="sheet-formula" rows="1" spellcheck="false" aria-label="Formula bar" placeholder="Enter a value or formula, such as =SUM(B2:B10)"></textarea>
+</div>
+<div class="sheet-stage">
+    <div id="sheet-suggestions" role="listbox" aria-label="Formula suggestions" hidden></div>
+    <div id="sheet-scroll" tabindex="0" aria-label="Spreadsheet. Use arrow keys to navigate, Shift to extend selection and F2 to edit." role="region">
+        <div id="sheet-space">
+            <canvas id="sheet-grid" aria-hidden="true"></canvas>
+            <textarea id="sheet-editor" rows="1" aria-label="Cell editor" spellcheck="false" hidden></textarea>
+        </div>
+    </div>
+</div>
+<div class="sheet-footer">
+    <span id="sheet-status" role="status"></span>
+    <span id="sheet-summary"></span>
+    <div class="sheet-zoom" role="group" aria-label="Worksheet zoom" title="Ctrl or Command + mouse wheel over the worksheet to zoom">
+        <button type="button" id="sheet-out" aria-label="Zoom out"><svg viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button>
+        <input type="range" id="sheet-zoom" aria-label="Worksheet zoom percentage" min="70" max="160" value="100" step="10">
+        <button type="button" id="sheet-in" aria-label="Zoom in"><svg viewBox="0 0 20 20"><path d="M4 10h12M10 4v12"/></svg></button>
+        <output for="sheet-zoom" id="sheet-scale">100%</output>
+    </div>
+</div>
+<dialog id="sheet-picker" aria-labelledby="sheet-picker-title">
+    <div class="sheet-picker-header">
+        <strong id="sheet-picker-title">Insert function</strong>
+        <button type="button" id="sheet-dismiss" aria-label="Close function picker">×</button>
+    </div>
+    <div class="sheet-picker-search">
+        <input id="sheet-search" type="search" placeholder="Search by function or task" aria-label="Search functions" autocomplete="off" autofocus>
+        <select id="sheet-category" aria-label="Function category"></select>
+    </div>
+    <div class="sheet-picker-body">
+        <div id="sheet-results" aria-label="Functions"></div>
+        <section id="sheet-description" aria-label="Function help"></section>
+    </div>
+    <div class="sheet-picker-footer">
+        <small id="sheet-count" role="status"></small>
+        <button type="button" id="sheet-insert">Insert function</button>
+    </div>
+</dialog>

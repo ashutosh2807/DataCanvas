@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.urls import include, path
+from bi.views import workspace as business_intelligence
 from etl.views import dashboard as flow_manager
 
 from querycanvas.session_activity import session_activity
@@ -9,7 +10,6 @@ from procedure_map_views import procedure_map
 from procedure_evidence_views import procedure_evidence
 from views import (
     analyze_sql,
-    business_intelligence,
     bi_reports_preview,
     dashboard,
     home,
@@ -34,6 +34,7 @@ urlpatterns = [
     path("flow-manager/", flow_manager, name="flow_manager"),
     path("flow-manager/", include("etl.urls")),
     path("business-intelligence/", business_intelligence, name="business_intelligence"),
+    path("business-intelligence/", include("bi.urls")),
     path("procedures/", procedure_workbench, name="procedure_workbench"),
     path("procedures/schemas/", procedure_schemas, name="procedure_schemas"),
     path("procedures/containers/", procedure_containers, name="procedure_containers"),

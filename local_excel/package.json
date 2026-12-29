@@ -1,0 +1,13 @@
+{
+  "name": "gridbook-canvas-spreadsheet",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "check": "node --check app.js",
+    "serve": "node server.mjs"
+  },
+  "dependencies": {
+    "hyperformula": "^3.4.0"
+  }
+}

@@ -3,18 +3,20 @@
 import logging
 import os
 import re
+import sqlite3
 import unicodedata
 import uuid
 from itertools import batched
 from pathlib import Path, PurePath
+from time import sleep
 
 from django.conf import settings
 from django.db import DatabaseError, connection, transaction
 from django.db.models import F
 
+from . import recovery
 from .file_types import is_editable_text
 from .models import DRIVE_SECTION, ROOT_FOLDERS, Entry, FileVersion, Kind, StorageQuota, default_quota
-from . import recovery
 
 
 logger = logging.getLogger(__name__)
@@ -55,6 +57,9 @@ def parse_id(value):
 
 def storage_root():
     root = Path(settings.DRIVE_STORAGE_ROOT)
+    if not root.exists() and Entry.objects.filter(blob_id__isnull=False).exists():
+        logger.warning("Drive primary directory missing while the database still references files. "
+                       "Run check_drive_storage --repair to restore all available files.")
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     return root
 
@@ -93,21 +98,35 @@ def remove_blob(blob_id):
 def remove_unreferenced(blob_ids):
     # A post-commit callback can raise even though the entries were committed.
     # Keep both copies if a reference survives or the database cannot confirm deletion.
-    pending = set(blob_ids) - {None}
-    try:
-        for batch in batched(tuple(pending), 500):
-            for model in (Entry, FileVersion):
-                pending.difference_update(model.objects.filter(blob_id__in=batch).values_list("blob_id", flat=True))
-    except DatabaseError:
-        logger.exception("Could not verify Drive references. Keeping staged files.")
-        return
+    candidates = set(blob_ids) - {None}
+    # Concurrent uploads can hold a SQLite shared-cache table lock, which
+    # bypasses the busy timeout. Recheck both tables after the writer commits.
+    delays = iter((0.01, 0.025, 0.05, 0.1, 0.2))
+    while True:
+        pending = candidates.copy()
+        try:
+            for batch in batched(candidates, 500):
+                for model in (Entry, FileVersion):
+                    pending.difference_update(model.objects.filter(blob_id__in=batch).values_list("blob_id", flat=True))
+            break
+        except DatabaseError as exc:
+            delay = next(delays, None)
+            code = getattr(exc.__cause__, "sqlite_errorcode", None)
+            if (delay is None or connection.in_atomic_block or connection.vendor != "sqlite"
+                    or code not in (sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_LOCKED_SHAREDCACHE)):
+                logger.exception("Could not verify Drive references. Keeping staged files.")
+                return
+            sleep(delay)
     for blob_id in pending:
+        removed = True
         for path in (blob_path(blob_id), recovery.recovery_path(blob_id)):
             try:
                 path.unlink(missing_ok=True)
             except OSError:
+                removed = False
                 logger.exception("Could not remove unreferenced Drive file %s", path)
-        logger.info("Retired unreferenced Drive blob %s", blob_id)
+        if removed:
+            logger.info("Retired unreferenced Drive blob %s", blob_id)
 
 
 def stage_blob(chunks, max_bytes, *, validate=None, checkpoint=None):
@@ -133,6 +152,10 @@ def stage_blob(chunks, max_bytes, *, validate=None, checkpoint=None):
             recovery.protect(blob_id, temporary, size, checkpoint=checkpoint)
         except recovery.InvalidCopy as exc:
             raise DriveError("The file changed during upload. Please retry.", 409) from exc
+        except OSError as exc:
+            logger.exception("Failed to write the recovery copy of Drive blob %s", blob_id)
+            raise DriveError("Drive could not write its recovery copy. Your changes were not saved. "
+                             "Check recovery storage and retry.", 503, code="recovery_unavailable") from exc
         try:
             os.replace(temporary, path)
         except Exception:

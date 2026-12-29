@@ -1,0 +1,191 @@
+<dialog id="bi-datasets" aria-labelledby="ds-title" data-url="{% url 'bi:datasets:library' %}">
+    <header class="ds-bar">
+        <button id="ds-toggle" aria-controls="ds-sidebar" aria-expanded="false">Library</button>
+        <h2 id="ds-title">Datasets</h2>
+        <span id="ds-message" role="status"></span>
+        <button id="ds-close" aria-label="Close datasets" title="Close datasets">×</button>
+    </header>
+    <div id="ds-body">
+        <aside id="ds-sidebar" aria-label="Dataset library">
+            <button class="bi-primary" id="ds-new">+ New dataset</button>
+            <input type="search" id="ds-search" aria-label="Find datasets" placeholder="Find dataset, report or owner">
+            <div id="ds-list"></div>
+            <button id="ds-reload">Reload library</button>
+        </aside>
+        <div id="ds-main">
+            <section id="ds-empty" hidden>
+                <h3>Your dataset library</h3>
+                <p>Save prepared data once and use it across reports. Datasets shared with you appear here.</p>
+                <button id="ds-start" class="bi-primary">Create a dataset</button>
+            </section>
+            <section id="ds-preview" aria-labelledby="ds-name" hidden>
+                <header class="ds-row">
+                    <div class="ds-grow">
+                        <h3 id="ds-name"></h3>
+                        <small id="ds-description"></small>
+                    </div>
+                    <button id="ds-refresh">Refresh data</button>
+                    <button id="ds-edit">Edit</button>
+                    <button id="ds-access">Access</button>
+                    <button id="ds-delete">Delete</button>
+                </header>
+                <div id="ds-usage" class="ds-row" hidden></div>
+                <div id="ds-job" role="status" hidden></div>
+                <div class="ds-row" id="ds-pager">
+                    <strong class="ds-grow" id="ds-range"></strong>
+                    <select id="ds-limit" aria-label="Rows per page">
+                        <option value="25">25 rows</option>
+                        <option value="100" selected>100 rows</option>
+                        <option value="250">250 rows</option>
+                    </select>
+                    <button id="ds-back" aria-label="Previous dataset rows">‹</button>
+                    <label>Page <input type="number" id="ds-page" value="1" min="1" aria-label="Go to dataset page"></label>
+                    <span id="ds-pages"></span>
+                    <button id="ds-next" aria-label="Next dataset rows">›</button>
+                </div>
+                <div class="ds-table" tabindex="0" role="region" aria-label="Dataset preview">
+                    <table id="ds-table"></table>
+                </div>
+                <footer class="ds-row">
+                    <small class="ds-grow" id="ds-rights"></small>
+                    <button id="ds-derive">Derive dataset</button>
+                    <button id="ds-report" class="bi-primary">Build report →</button>
+                </footer>
+            </section>
+            <section id="ds-editor" aria-labelledby="ds-editor-title" hidden>
+                <header class="ds-row">
+                    <h3 id="ds-editor-title"></h3>
+                    <input class="ds-grow" id="ds-input-name" maxlength="120" placeholder="Dataset name" aria-label="Dataset name" required>
+                    <button id="ds-cancel">Cancel</button>
+                    <button id="ds-save" class="bi-primary">Save dataset</button>
+                </header>
+                <nav id="ds-steps" aria-label="Preparation steps">
+                    <button data-step="source">Source</button>
+                    <button data-step="joins">Relationships</button>
+                    <button data-step="computed">Calculations</button>
+                    <button data-step="columns">Columns</button>
+                    <button data-step="filters">Filters</button>
+                </nav>
+                <div id="ds-panels">
+                    <section id="ds-source">
+                        <h4>Data source</h4>
+                        <label>Source type <select id="ds-kind"></select></label>
+                        <div id="ds-source-dataset">
+                            <div class="ds-row">
+                                <label class="ds-grow">From report <select id="ds-from-report"></select></label>
+                                <label class="ds-grow">Saved dataset <select id="ds-parent"></select></label>
+                            </div>
+                            <p>Choose a report to find its linked datasets. Refresh uses the latest dataset rows you can reuse, before workbook filters and formulas.</p>
+                        </div>
+                        <div id="ds-source-snapshot">
+                            <p id="ds-snapshot"></p>
+                        </div>
+                        <div id="ds-source-matrix">
+                            <label>Paste spreadsheet cells with headers
+                                <textarea id="ds-text" spellcheck="false" rows="7" wrap="off" placeholder="Region&#9;Revenue&#9;Cost&#10;North&#9;124800&#9;92400"></textarea>
+                            </label>
+                            <p>Use tab-separated columns and one row per line. Pasted values start as text. Change types under Columns.</p>
+                        </div>
+                        <div id="ds-source-oracle">
+                            <label>Oracle connection
+                                <select id="ds-profile">
+                                    {% for profile in profiles %}<option value="{{ profile.id }}">{{ profile.name }}</option>{% endfor %}
+                                </select>
+                            </label>
+                            <label id="ds-object-field">Table or view <input id="ds-object" placeholder="FINANCE.SALES" spellcheck="false"></label>
+                            <div id="ds-sql-field">
+                                <label>Read-only SQL
+                                    <textarea id="ds-sql" spellcheck="false" wrap="off" rows="8" placeholder="SELECT region, revenue, cost FROM sales WHERE report_date = :report_date"></textarea>
+                                </label>
+                                <button id="ds-detect">Find binds</button>
+                                <div id="ds-binds"></div>
+                            </div>
+                            <p>The worker runs the saved query in the background. You can close this window while it runs.</p>
+                        </div>
+                        {% if author and not profiles %}<p>Oracle tables, views and SQL require a reporting connection and Flow Manager administrator access.</p>{% endif %}
+                        <div class="ds-row">
+                            <button id="ds-load">Load columns</button>
+                            <small id="ds-source-count"></small>
+                        </div>
+                        <div id="ds-source-names"></div>
+                    </section>
+                    <section id="ds-joins" hidden>
+                        <div class="ds-row">
+                            <h4 class="ds-grow">Relationships</h4>
+                            <label id="ds-candidate-label">Connect a dataset <select id="ds-candidate" aria-label="Dataset to connect"></select></label>
+                            <button id="ds-add-join">+ Add join</button>
+                        </div>
+                        <p id="ds-join-hint" role="status"></p>
+                        <div id="ds-map" role="region" tabindex="0" aria-label="Dataset relationships"></div>
+                        <p id="ds-join-help">Left keeps all rows from the left side. Inner keeps only matching rows. Each matching pair creates a row.</p>
+                        <div id="ds-join-rows"></div>
+                    </section>
+                    <section id="ds-computed" hidden>
+                        <div class="ds-row">
+                            <h4 class="ds-grow">Calculated columns</h4>
+                            <button id="ds-add-computed">+ Add calculation</button>
+                        </div>
+                        <p>Combine two columns or apply a constant. Calculations run in order, before column cleaning.</p>
+                        <div id="ds-computed-rows"></div>
+                    </section>
+                    <section id="ds-columns" hidden>
+                        <div class="ds-row">
+                            <h4 class="ds-grow" id="ds-column-count">Columns</h4>
+                            <input id="ds-column-search" type="search" aria-label="Find columns" placeholder="Find columns">
+                        </div>
+                        <p>Choose what to keep, rename fields and convert values. Dates use YYYY-MM-DD.</p>
+                        <div id="ds-column-rows"></div>
+                    </section>
+                    <section id="ds-filters" hidden>
+                        <div class="ds-row">
+                            <h4 class="ds-grow">Filter rows</h4>
+                            <button id="ds-add-filter">+ Add filter</button>
+                        </div>
+                        <p>Rows must meet every condition. Use original names, including columns you plan to remove.</p>
+                        <div id="ds-filter-rows"></div>
+                        <label class="bi-check"><input type="checkbox" id="ds-distinct">Remove duplicate rows after cleaning</label>
+                    </section>
+                </div>
+                <footer class="ds-row">
+                    <small id="ds-summary" class="ds-grow"></small>
+                    <button id="ds-continue">Next</button>
+                </footer>
+            </section>
+            <section id="ds-sharing" aria-labelledby="ds-sharing-title" hidden>
+                <header class="ds-row">
+                    <h3 class="ds-grow" id="ds-sharing-title"></h3>
+                    <button id="ds-done">Done</button>
+                </header>
+                <div class="ds-scroll">
+                    <p>Grant access to the prepared columns. Direct grants take priority over group grants. Group grants combine the rows they allow.</p>
+                    <form id="ds-grant">
+                        <div class="ds-row">
+                            <label>Share with
+                                <select id="ds-principal">
+                                    <option value="username">Member</option>
+                                    {% if 'bi' in manageable_sections %}<option value="group">Group</option>{% endif %}
+                                </select>
+                            </label>
+                            <label class="ds-grow"><span id="ds-recipient-label">BI username</span>
+                                <input id="ds-recipient" autocomplete="off" maxlength="150" required>
+                            </label>
+                            <label>Permission
+                                <select id="ds-permission">
+                                    <option value="view">Preview only</option>
+                                    <option value="reuse">Build reports and datasets</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="ds-row">
+                            <label class="ds-grow">Limit rows by <select id="ds-grant-col"></select></label>
+                            <label class="ds-grow" id="ds-match" hidden>Equals <input id="ds-grant-value"></label>
+                            <button class="bi-primary" id="ds-give">Save access</button>
+                        </div>
+                    </form>
+                    <small>Access changes take effect immediately. Members also need BI access.</small>
+                    <div id="ds-grants"></div>
+                </div>
+            </section>
+        </div>
+    </div>
+</dialog>

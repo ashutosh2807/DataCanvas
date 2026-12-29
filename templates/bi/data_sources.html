@@ -1,0 +1,20 @@
+<aside id="bi-fields" hidden aria-label="Data sources and columns">
+    <div class="bi-row">
+        <h2>Data sources</h2>
+        <button id="bi-fields-close" aria-label="Close data sources">×</button>
+    </div>
+    <div id="bi-source-tabs" role="group" aria-label="Source list">
+        <button id="bi-report-sources" aria-pressed="true">In report</button>
+        <button id="bi-library-sources" aria-pressed="false">Available</button>
+    </div>
+    <input id="bi-field-search" type="search" placeholder="Find a source or column" aria-label="Find a source or column">
+    <small id="bi-source-legend"></small>
+    <div id="bi-field-list"></div>
+    <small id="bi-source-status" role="status" hidden></small>
+    <section aria-label="Column profile" id="bi-field-profile" hidden>
+        <h3>Column profile</h3>
+        <strong id="bi-field-name"></strong>
+        <small id="bi-field-scope"></small>
+        <dl id="bi-field-stats"></dl>
+    </section>
+</aside>

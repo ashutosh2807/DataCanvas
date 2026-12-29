@@ -75,7 +75,7 @@ class DriveRecoveryTests(TestCase):
     def test_unwritable_recovery_store_preserves_previous_content_and_quota(self):
         entry = self.create()
         before = self.files()
-        with patch("drive.recovery.protect", side_effect=OSError("disk full")):
+        with self.assertLogs("drive.services", level="ERROR"), patch("drive.recovery.protect", side_effect=OSError("disk full")):
             response = self.client.patch(reverse("drive:item", args=[entry.pk]), {
                 "expected_updated_at": entry.updated_at.isoformat(), "content": "SELECT 2 FROM dual",
             }, content_type="application/json")
@@ -87,7 +87,7 @@ class DriveRecoveryTests(TestCase):
         self.assertEqual(StorageQuota.objects.get(owner=self.owner).used_bytes, entry.size)
 
     def test_publish_failure_releases_both_staged_copies(self):
-        with patch("drive.services.os.replace", side_effect=OSError("publication failed")):
+        with self.assertLogs("drive.views", level="ERROR"), patch("drive.services.os.replace", side_effect=OSError("publication failed")):
             response = self.client.post(reverse("drive:entries"), {
                 "name": "new.sql", "kind": "sql", "content": self.sql,
             }, content_type="application/json")

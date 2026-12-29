@@ -124,6 +124,12 @@ Copy `.env.example` to `.env` when setting up a new environment, then set a uniq
 
 Open **Workbench** for SQL analysis and **Designer** for diagrams. Both can open a local file or choose a compatible file from an accessible folder in Drive. Signed-in users can save their work to Drive and still open older browser saves. The **Applications** menu opens Flow Manager and the Business Intelligence workspace.
 
+### BI reports
+
+Open **Applications → Business Intelligence → Try a daily report** for a private, editable sample. Choose **Preview → Date range → Full month → Run period** to combine daily tables using the ETL worker. Select a table in **Design → Format table** to edit its column headings and conditional colors. [See the monthly example](bi-samples/47-monthly-example.png) or [open the daily rows in Excel](bi-samples/Branch-targets.xlsx).
+
+**Create treasury example** demonstrates linked datasets. The [BI walkthrough](BI_REPORTS.md) covers Data, Workbook, Design and Preview, including how to page through a large dataset and download Excel with formulas or values only. See the [example report](bi-samples/Treasury-layout.pdf) or [download the walkthrough and samples](bi-samples/BI-walkthrough.zip).
+
 ### Using images in a flowchart
 
 Open **Designer**, **Edit flow** or **Edit ER**. Choose **Elements → Image** to pick one or more files, drop them onto the canvas or into a layout, or paste a screenshot with **Ctrl+V**. Signed-in users can use **Drive** beside **Image** to choose an image they can download. A batch is selected together and can be undone in one action.
@@ -200,6 +206,30 @@ ZIP and Office uploads share a 300 MiB expanded-data limit across the batch. Dri
 The default antivirus configuration detects Windows Defender on Windows or ClamAV on the system path. Set `DRIVE_AV_ENGINE` and `DRIVE_AV_EXECUTABLE` to configure the scanner explicitly. Uploads are blocked when the scanner cannot complete the check. See [.env.example](.env.example) for the scanner and size-limit settings.
 
 File contents are stored in `.querycanvas-drive` or the private directory configured by `DRIVE_STORAGE_ROOT`. Back up that directory with the database. Super-admins can set account limits under **Settings → Storage** using the preset slider, a custom MiB or GiB amount, or exact bytes. The default is **5 GiB per owner** through `DRIVE_DEFAULT_QUOTA_BYTES`. Uploads into a shared folder count toward its owner's quota.
+
+### Drive recovery
+
+Drive keeps a separate copy of every new upload, edit and copy in `~/.querycanvas/drive-recovery` under the account running Django. Set `DRIVE_RECOVERY_ROOT` to an absolute, private directory to use another location. Use the same settings and service account for web processes and maintenance commands. Keep both directories out of public web roots. Allow space for a second copy of current files and retained revisions. Recovery files contain private data and are readable by accounts with filesystem access.
+
+Opening a missing file restores it automatically after checking its identity, byte count and SHA-256 checksum. An existing file is never overwritten by recovery. A failed recovery write stops a new save. Deleting a file in Drive or expiring a revision retires its recovery copy after the database commit.
+
+Run these commands from the project directory with the app's Python environment.
+
+```powershell
+# Audit current files and archived revisions without making changes.
+python manage.py check_drive_storage
+
+# Check only the current files.
+python manage.py check_drive_storage --current-only
+
+# Create missing recovery copies from existing files whose contents you trust.
+python manage.py check_drive_storage --protect-existing
+
+# Rebuild missing primary files from verified recovery copies.
+python manage.py check_drive_storage --repair
+```
+
+An unresolved file causes a nonzero exit status. If two existing copies differ, preserve both for review. If both are missing, restore from an independent backup. Back up the SQLite database and file directories together while writes are paused. Store the backup on separate storage to cover disk failure, loss of database records and intentional deletions.
 
 ## Verify Phase 1
 

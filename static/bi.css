@@ -1,0 +1,134 @@
+body.bi-workspace { --workspace-gutter: 18px; height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.bi-workspace .site-header { flex: none; }
+.bi-workspace .message-stack:has(> .success:only-child) { animation: bi-dismiss .2s ease 2.4s forwards; }
+@keyframes bi-dismiss { to { opacity:0; visibility:hidden; pointer-events:none; } }
+.bi-workspace #workspace-content { min-height: 0; flex: 1; }
+#bi-app { height: 100%; display: flex; flex-direction: column; font: 13px/1.4 var(--workspace-font); background: var(--surface); }
+#bi-app [hidden] { display:none !important; }
+#bi-app :where(.bi-toolbar,#bi-library,#bi-data,#bi-layers,#bi-status,#bi-sharing,#bi-view-dialog) :is(button,input,select,textarea,summary) {
+    font: inherit; color: inherit; accent-color: var(--blue);
+}
+#bi-app :where(.bi-toolbar,#bi-library,#bi-data,#bi-layers,#bi-status,#bi-sharing,#bi-view-dialog) :where(button,summary,input:not([type=checkbox]),select,textarea) {
+    border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 7px 10px; min-width: 0;
+}
+#bi-app :where(.bi-toolbar,#bi-library,#bi-data,#bi-layers,#bi-status,#bi-sharing,#bi-view-dialog) :is(button,summary) {
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 550; white-space: nowrap;
+}
+#bi-app :where(.bi-toolbar,#bi-library,#bi-data,#bi-layers,#bi-status,#bi-sharing,#bi-view-dialog) :is(button,summary):hover { background: var(--workspace-tint); border-color: var(--blue); }
+#bi-app :is(button,input,summary,select,textarea):focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 1px; }
+#bi-app button:disabled { opacity: .45; cursor: default !important; }
+#bi-app button.bi-primary { background: var(--blue); border-color: var(--blue); color: white; }
+#bi-app button.bi-primary:hover { background: var(--blue-dark); }
+#bi-app #bi-datasets button.bi-primary { color:white; background:var(--blue); border-color:var(--blue); }
+#bi-app #bi-datasets button.bi-primary:enabled:hover { color:white; background:var(--blue-dark); }
+#bi-app :is(.bi-toolbar,#bi-library,#bi-layers) svg { flex:none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+#bi-app small { font-size: 12px; color: var(--muted); }
+.bi-toolbar, .bi-document, .bi-actions, .bi-row, .bi-paging, .bi-check { display: flex; align-items: center; gap: 8px; }
+.bi-toolbar { position: relative; z-index: 5; flex: none; height: 55px; border-bottom: 1px solid var(--line); padding: 0 16px; }
+.bi-toolbar h1 { font: 650 17px var(--workspace-font); margin:0 14px 0 0; letter-spacing:-.4px; white-space:nowrap; }
+.bi-document { min-width: 0; flex: 1; border-left: 1px solid var(--line); padding-left: 12px; }
+#bi-app .bi-toolbar .bi-icon, #bi-app .bi-toolbar #bi-name { border-color: transparent; background: transparent; }
+#bi-app .bi-toolbar #bi-name { width: clamp(140px,24vw,380px); font-size: 15px; font-weight: 600; text-overflow: ellipsis; }
+#bi-app .bi-toolbar #bi-name:not([readonly]):hover { border-color: var(--line); }
+#bi-app .bi-toolbar .bi-icon { padding: 7px; color: var(--muted); }
+#bi-app #bi-remove:hover { color: #d24e50; }
+#bi-state { font-size: 12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bi-actions { margin-left:auto; gap: 6px; }
+#bi-export { position:relative; }
+#bi-export summary::after { content: ""; width: 5px; height: 5px; transform:rotate(45deg); border: solid currentColor; border-width:0 1px 1px 0; margin:-2px 3px 0; }
+.bi-menu { position:absolute; top:calc(100% + 4px); right:0; padding:4px; border:1px solid var(--line); background:var(--surface); border-radius:8px; box-shadow:var(--shadow); }
+#bi-app .bi-toolbar .bi-menu button { justify-content:flex-start; width:100%; border-color:transparent; }
+#bi-app .bi-toolbar #bi-export .bi-menu { width:264px; max-width:95vw; }
+#bi-app .bi-toolbar #bi-export .bi-menu button { justify-content:flex-start; text-align:left; gap:10px; padding:10px 12px; border-color:transparent; }
+#bi-app .bi-toolbar .bi-menu small { display:block; margin-top:3px; font-weight:400; }
+#bi-app .bi-toolbar .bi-menu svg { color:var(--workspace-focus); }
+.bi-layout { display:flex; min-height:0; flex:1; position: relative; }
+#bi-window { display:flex; flex:none; align-items:center; gap:8px; padding:7px 14px; border-bottom:1px solid var(--line); background:var(--surface-soft); white-space:nowrap; overflow:auto; }
+#bi-window :is(select,input,button) { font:inherit; color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:5px 8px; background:var(--surface); }
+#bi-window :is(button,select) { cursor:pointer; }
+#bi-block { max-width:275px; }
+#bi-window-index { width:86px; }
+#bi-window-range { margin-right:8px; font-variant-numeric:tabular-nums; }
+#bi-window-note { margin-left:auto; }
+#bi-app #bi-window button:enabled:hover { background:var(--workspace-tint); border-color:var(--blue); }
+.bi-layer { min-height:0; min-width:0; flex:1; display:flex; flex-direction:column; }
+#bi-start { padding: 24px; background:var(--paper); }
+#bi-start-message { color:var(--muted); }
+#bi-library { display:flex; flex:none; flex-direction:column; gap:12px; width:clamp(198px,16vw,260px); padding:16px 12px; background:var(--surface-soft); border-right:1px solid var(--line); }
+#bi-list { min-height:0; overflow:auto; flex:1; }
+#bi-list h3 { margin:15px 6px 8px; font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); }
+#bi-app #bi-library #bi-list button { width:100%; align-items:start; display:flex; flex-direction:column; gap:3px; padding:8px; margin-bottom:3px; border-color:transparent; background:transparent; }
+#bi-app #bi-list button :is(span,small) { max-width:100%; overflow:hidden; text-overflow:ellipsis; font-weight:400; }
+#bi-app #bi-list button span { font-weight:600; }
+#bi-app #bi-library #bi-list button:is(:hover,[aria-current=true]) { background:var(--workspace-tint); border-color:var(--line); }
+#bi-app #bi-library #bi-list button[aria-current=true] { box-shadow:inset 3px 0 var(--blue); }
+#bi-layers { display:flex; flex:none; flex-direction:column; justify-content:flex-end; gap:5px; background:var(--surface); border-left:1px solid var(--line); padding:5px 5px 12px; }
+#bi-app #bi-layers button { flex-direction:column; gap:4px; width:68px; height:64px; font-size:11px; border-color:transparent; color:var(--muted); }
+#bi-app #bi-layers button[aria-pressed=true] { color:var(--workspace-focus); background:var(--workspace-tint); border-color:var(--line); }
+#bi-app #bi-layers svg { width:21px; height:21px; }
+#bi-data { flex-direction:row; background:var(--surface); }
+#bi-app :is(#bi-start,#bi-data,#bi-sharing,#bi-view-dialog) h2 { font: 650 16px var(--workspace-font); margin:0; letter-spacing:-.25px; }
+#bi-app .bi-row { justify-content:space-between; flex:none; }
+#bi-prepare { width:clamp(334px,33%,560px); flex:none; display:flex; flex-direction:column; gap:10px; overflow:auto; border-right:1px solid var(--line); padding:16px; }
+#bi-prepare > * { flex:none; }
+#bi-prepare > label { margin:3px 0 -5px; font-weight:600; }
+#bi-prepare .numbered-sql-editor { border:1px solid var(--line); overflow:hidden; border-radius:6px; }
+#bi-app #bi-prepare #bi-sql { width:100%; height:150px; min-height:80px; resize:vertical; border:0; border-radius:0; font:13px/20px var(--workspace-code); }
+#bi-prepare .numbered-sql-editor:focus-within { border-color:var(--workspace-focus); }
+#bi-rules { display:grid; gap:12px; margin-top:7px; border-top:1px solid var(--line); padding:14px 0; }
+#bi-app #bi-rules summary { justify-content:start; border:0; padding:0; }
+#bi-rules summary::before { content:"▸"; }
+#bi-rules details[open] summary::before { content:"▾"; }
+#bi-columns { margin-top:8px; max-height:280px; overflow:auto; border:1px solid var(--line); border-radius:6px; }
+.bi-column { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:6px; padding:8px; }
+.bi-column + .bi-column { border-top:1px solid var(--line); }
+.bi-column > label:first-child { grid-column:1/-1; overflow-wrap:anywhere; }
+#bi-app #bi-prepare :is(.bi-column,.bi-bind,.bi-filter) :is(input:not([type=checkbox]),select,button) { font-size:12px; padding:5px; }
+#bi-app .bi-check { gap:5px; cursor:pointer; }
+#bi-app .bi-check input { flex:none; margin:0; }
+.bi-filter,.bi-bind { display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:4px; margin-bottom:5px; align-items:center; }
+.bi-bind { grid-template-columns: minmax(0,1fr) auto minmax(0,1.3fr); overflow-wrap:anywhere; }
+#bi-binds:empty,#bi-filters:empty { display:none; }
+.bi-preview { display:flex; flex-direction:column; min-width:0; flex:1; }
+.bi-preview > .bi-row { padding:14px 16px; }
+.bi-preview > .bi-row > div:first-child { min-width:0; }
+#bi-data-table { display:block; max-width:100%; margin-bottom:4px; font-weight:600; }
+.bi-table { flex:1; min-height:0; overflow:auto; border-block:1px solid var(--line); background:var(--surface-soft); }
+#bi-guide { padding:12px 20px; color:var(--muted); }
+#bi-result { border-collapse:separate; border-spacing:0; text-align:left; min-width:100%; background:var(--surface); white-space:nowrap; font-variant-numeric:tabular-nums; }
+#bi-result th,#bi-result td { padding:8px 14px; max-width:400px; overflow:hidden; text-overflow:ellipsis; border-bottom:1px solid var(--line); border-right:1px solid var(--line); }
+#bi-result th { position:sticky; top:0; background:var(--workspace-tint); color:var(--ink); }
+#bi-result td:first-child { color:var(--muted); background:var(--surface-soft); width:42px; }
+#bi-result td.bi-number { text-align:right; }
+#bi-result tr:hover { background:var(--workspace-tint); }
+#bi-app :is(#bi-sharing,#bi-view-dialog) { color:var(--ink); background:var(--surface); box-shadow:var(--shadow); border:1px solid var(--line); padding:20px; border-radius:12px; width:min(620px,96vw); }
+#bi-app dialog::backdrop { background:#0e172a77; }
+#bi-app #bi-view-dialog { width:min(400px,94vw); }
+#bi-view-dialog input { width:100%; }
+#bi-app .bi-error { color:#c85048; }
+#bi-grant,.bi-recipient { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 0; }
+#bi-grant input[name=username],.bi-recipient strong { flex:1; min-width:125px; overflow-wrap:anywhere; }
+.bi-recipient { border-top:1px solid var(--line); }
+#bi-grants { margin-bottom:10px; }
+#bi-status { position:fixed; bottom:22px; left:24px; z-index:10; display:flex; align-items:center; gap:12px; background:var(--ink); color:var(--surface); border-radius:9px; padding:10px 14px; max-width:min(540px,85vw); box-shadow:var(--shadow); overflow-wrap:anywhere; }
+#bi-app #bi-status button[aria-label] { border:0; background:transparent; color:inherit; padding:0; font-size:18px; }
+#bi-app #bi-status button[aria-label]:hover { background:#80808030; }
+#bi-status.bi-failure { background:#8a3033; color:#fff; }
+#bi-status.bi-busy::before { content:""; width:14px; height:14px; border-radius:50%; flex:none; border:2px solid; border-top-color:transparent; animation:bi-spin .75s linear infinite; }
+@keyframes bi-spin { to {transform:rotate(360deg)} }
+@media (max-width:1080px) {
+    #bi-library { position:absolute; top:0; bottom:0; z-index:4; width:228px; box-shadow:var(--shadow); }
+    #bi-state { display:none; }
+}
+@media (max-width:850px) {
+    .bi-toolbar { flex-wrap:wrap; height:auto; gap:5px; padding:6px; }
+    .bi-toolbar h1 { font-size:14px; margin-right:5px; }
+    .bi-actions { width:100%; flex-wrap:wrap; gap:4px; margin:0; }
+    #bi-app .bi-toolbar .bi-actions :is(button,summary) { padding:6px; font-size:12px; }
+    #bi-app #bi-layers { width:54px; padding:3px; }
+    #bi-app #bi-layers button { width:47px; font-size:9px; padding:0; height:54px; }
+    #bi-data { overflow:auto; flex-direction:column; }
+    #bi-prepare { width:100%; border:0; border-bottom:1px solid var(--line); overflow:visible; }
+    .bi-preview { min-height:320px; }
+    .bi-menu { right:auto; left:0; }
+}

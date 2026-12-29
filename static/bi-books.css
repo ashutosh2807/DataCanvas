@@ -1,0 +1,215 @@
+#bi-sheet :is(.book-strip, #book-tabs, #book-blocks, .book-block, .book-actions) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+#bi-sheet .book-strip {
+    flex: none;
+    padding: 4px 10px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+#bi-sheet #book-data {
+    order: -1;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding: 3px 11px;
+}
+#bi-sheet #book-data button { height:25px; }
+#bi-sheet #book-bind { color: var(--sheet-accent); font-weight:600; }
+#bi-sheet #book-trace { font-variant-numeric:tabular-nums; min-width:85px; }
+#bi-sheet #book-blocks { padding-left: 6px; }
+#bi-sheet #book-blocks:not(:empty) { min-width: 124px; }
+#bi-sheet .book-reference { display: flex; align-items: center; min-width: 0; }
+#bi-sheet :is(#book-origin, #book-binding-sheet) {
+    flex: none;
+    max-width: 55%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-right: 6px;
+    color: var(--muted);
+}
+#bi-sheet #book-analysis-hint { color: var(--workspace-focus); font-weight: 600; }
+#bi-sheet #book-insert {
+    color: var(--sheet-accent);
+    background: var(--sheet-tint);
+    font-weight: 650;
+}
+#bi-sheet #book-insert:hover { border-color: var(--workspace-focus); }
+#book-guide { overflow: hidden; text-overflow: ellipsis; }
+#bi-sheet :is(#book-blocks, #book-tabs) {
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+#bi-sheet .book-block {
+    flex: none;
+    gap: 0;
+    background: var(--surface-soft);
+    border-radius: 5px;
+}
+#bi-sheet .book-block.is-current {
+    box-shadow: inset 0 -2px var(--sheet-accent);
+    background: var(--sheet-tint);
+    color: var(--sheet-accent);
+}
+#bi-sheet .book-block span {
+    overflow: hidden;
+    max-width: 185px;
+    font-weight: 600;
+    color: var(--ink);
+    text-overflow: ellipsis;
+}
+#bi-sheet .book-block button + button { border-left-color: var(--line); }
+#bi-sheet .book-block.has-error span { color: #c85048; }
+#bi-sheet #book-nav {
+    border-top: 1px solid var(--line);
+    background: var(--surface-soft);
+    padding: 0 8px;
+    gap: 2px;
+}
+#bi-sheet .sheet-footer { order: 1; }
+#bi-sheet #book-tabs { gap: 0; }
+#bi-sheet #book-tabs button {
+    height: 32px;
+    border-radius: 0;
+    border-right-color: var(--line);
+    padding: 0 16px;
+}
+#bi-sheet #book-tabs [aria-current="true"] {
+    background: var(--surface);
+    color: var(--sheet-accent);
+    font-weight: 650;
+    box-shadow: inset 0 -3px var(--sheet-accent);
+}
+#bi-sheet .book-dialog {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color: var(--ink);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    padding: 20px;
+    width: min(650px, 96vw);
+    max-height: 92dvh;
+}
+#bi-sheet :is(#book-settings, #book-binding, #book-tracing) { width: min(440px, 96vw); }
+#bi-sheet #book-binding-id { font-family: var(--workspace-code); }
+#bi-sheet :is(#book-tracing h2, #book-origins) { overflow-wrap: anywhere; }
+#bi-sheet #book-origins { max-height: 60dvh; overflow: auto; margin: 12px 0; }
+#bi-sheet #book-origins section {
+    padding: 12px;
+    border-radius: 8px;
+    line-height: 1.5;
+    background: var(--surface-soft);
+}
+#bi-sheet #book-origins section + section { margin-top: 8px; }
+#bi-sheet #book-origins p { color: var(--muted); max-height: 7em; overflow: auto; }
+#bi-sheet #book-origins button {
+    margin: 8px 6px 0 0;
+    max-width: 100%;
+    height: auto;
+    padding: 6px 10px;
+    color: var(--sheet-accent);
+}
+#bi-sheet #book-tracing .book-actions { justify-content: flex-end; }
+#bi-sheet .book-dialog :is(form, fieldset, #book-summary, #book-rows) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    min-width: 0;
+}
+#bi-sheet .book-dialog h2 {
+    font-size: 17px;
+    font-weight: 650;
+    margin: 0;
+}
+#bi-sheet .book-dialog :is(.book-pair, .book-placement, .book-filter, .book-choices) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    gap: 8px;
+    align-items: end;
+}
+#bi-sheet .book-dialog .book-placement {
+    grid-template-columns: minmax(0, 1fr) 110px 92px 92px;
+}
+#bi-sheet .book-dialog .book-filter {
+    grid-template-columns: 1fr 1fr 1fr auto;
+    align-items: center;
+}
+#bi-sheet .book-filter + .book-filter { margin-top: 6px; }
+#bi-sheet .book-dialog label {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 600;
+}
+#bi-sheet .book-dialog :is(input, select, button):where(:not([type=checkbox])) {
+    height: 33px;
+    min-width: 0;
+    width: 100%;
+    font-size: 13px;
+    font-weight: 450;
+    border-radius: 6px;
+    padding: 0 8px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+}
+#bi-sheet .book-dialog button {
+    width: auto;
+    font-weight: 550;
+    padding: 0 12px;
+}
+#bi-sheet .book-dialog select:enabled { opacity: 1; cursor: pointer; }
+#bi-sheet .book-dialog button:hover { background: var(--workspace-tint); }
+#bi-sheet .book-dialog .book-danger {
+    color: #c85048;
+    border-color: transparent;
+    margin-right: auto;
+}
+#bi-sheet .book-dialog button.bi-primary {
+    color: white;
+    background: var(--blue);
+    border-color: transparent;
+}
+#bi-sheet .book-dialog button.bi-primary:hover { background: var(--blue-dark); }
+#bi-sheet .book-dialog :is(small, p) { overflow-wrap: anywhere; margin: 0; }
+#bi-sheet .book-dialog :is(:empty#book-filters, p:empty) { display: none; }
+#bi-sheet .book-dialog summary { font-weight: 600; cursor: pointer; }
+#bi-sheet .book-dialog .book-choices {
+    max-height: 145px;
+    overflow: auto;
+    align-items: start;
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+}
+#bi-sheet .book-dialog .book-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-wrap: anywhere;
+    font-weight: 450;
+}
+#bi-sheet .book-check input { margin: 0; accent-color: var(--blue); }
+#bi-sheet .book-dialog .book-actions { flex-wrap: wrap; }
+#bi-sheet .book-dialog details .book-actions { margin: 8px 0; }
+#bi-sheet .book-dialog form > .book-actions {
+    justify-content: flex-end;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+}
+@media (max-width: 570px) {
+    #bi-sheet .book-dialog { padding: 14px; }
+    #bi-sheet .book-dialog :is(.book-placement, .book-filter) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    #bi-sheet .book-dialog .book-danger { padding: 0 3px; }
+    #bi-sheet #book-guide { display: none; }
+}
