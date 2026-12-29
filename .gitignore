@@ -8,3 +8,11 @@ db.sqlite3
 .querycanvas-etl/
 staticfiles/
 .querycanvas-drive/
+/users.json
+/testing/*.sql
+/temp.sql
+/.encr_decr_manifest.json
+/%SystemDrive%/
+/bi-samples/*-test-error.png
+.env.*
+!.env.example
