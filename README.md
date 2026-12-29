@@ -1,12 +1,189 @@
 # QueryCanvas
 
-QueryCanvas is a Django application for exploring SQL as interactive diagrams. Workbench parses submitted SQL on the configured Django server. Its optional Oracle lookup reads table and column metadata from the database catalog.
+**Where did this number come from?** QueryCanvas is a web app for mapping SQL, tracing data through Oracle procedures and turning workbook calculations into reports.
 
-## Interface
+[Run locally](#run-the-application) · [Take the tour](#interactive-walkthrough) · [Sample PDF](docs/examples/branch-report.pdf) · [Reference](#reference)
 
-The landing page, sign-in, registration and public previews use `templates/public_base.html`, `static/brand.css` and `static/brand.js`. Fonts resolve locally. The interactive workspaces keep their compact header and full-height editors. All screens share the Forest, Navy, Dusty Purple and Midnight themes.
+<a href="docs/walkthrough/query-map.png">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/walkthrough/query-map-dark.png">
+    <img src="docs/walkthrough/query-map.png" alt="QueryCanvas maps two source tables, their inner join and a calculation to five result columns. Open the full-size map.">
+  </picture>
+</a>
 
-See the [BI Reports guide](BI_REPORTS.md) for editable print layouts and workbook links.
+## Interactive walkthrough
+
+Delhi settled **4,465** against a target of **4,500**. Why does the [daily report](#build-a-daily-report) flag it for review? Follow the number from the query above to the printed page.
+
+**[1 · SQL map](#trace-the-sql)** → **[2 · Procedures](#find-the-source)** → **[3 · BI report](#build-a-daily-report)** → **[4 · Daily work](#manage-daily-work)**
+
+Expand each step for screenshots and answers. To follow along, [run QueryCanvas](#run-the-application) and sign in as a local superuser. The first three examples use fictional data and work without Oracle.
+
+### Trace the SQL
+
+Read the [map](docs/walkthrough/query-map.png) from left to right. The two tables join on `branch_id`. **Compute** calculates the difference. **Project** lists the five columns the query returns.
+
+<details>
+<summary><strong>Try it · Turn four lines of SQL into this map</strong></summary>
+
+Open **Workbench**, choose **Oracle** and leave **Oracle metadata** on **SQL only** if the option appears. Paste the [sample query](docs/examples/branch-activity.sql) and select **Build query map**. Django parses the statement without executing it.
+
+```sql
+SELECT s.report_date, b.branch_name, s.settled, b.target,
+       s.settled - b.target AS difference
+FROM settlements s
+JOIN branches b ON b.branch_id = s.branch_id
+```
+
+[![Workbench with the sample query, SQL only selected and the Build query map button below the editor.](docs/walkthrough/workbench.png)](docs/walkthrough/workbench.png)
+
+Use **+** on a card to inspect it. **ER diagram** shows the relationship between the two tables. **Fit** brings the whole map into view.
+
+</details>
+
+<details>
+<summary><strong>Check your answer · Which two output columns use the settled amount?</strong></summary>
+
+Choose **Trace a column → settlements → settled → Expand matches**. Follow the highlighted path with **Next use**.
+
+[![The column trace highlights settled in both the original column and the difference calculation.](docs/walkthrough/column-trace.png)](docs/walkthrough/column-trace.png)
+
+The amount appears directly in `settled` and contributes to `difference`. For Delhi, **4,465 − 4,500 = −35**. The report marks a negative difference as **Review**.
+
+</details>
+
+### Find the source
+
+The query starts at `SETTLEMENTS`. **Procedure Workbench** shows how that table gets its rows.
+
+1. Open [branch-lineage.sql](docs/examples/branch-lineage.sql) and use GitHub’s **Download raw file** button.
+2. In **Applications → Procedure Workbench → Open local files**, select the file and choose **Analyze workspace**.
+3. Search **Tables** for `DAILY_REPORT` and press <kbd>Enter</kbd>. Choose **Hide details → Fit** to see both upstream levels.
+
+<details>
+<summary><strong>Reveal the graph · What feeds DAILY_REPORT?</strong></summary>
+
+[![RAW_PAYMENTS feeds LOAD_SETTLEMENTS and then SETTLEMENTS. BUILD_DAILY reads SETTLEMENTS and BRANCHES to write DAILY_REPORT.](docs/walkthrough/table-lineage.png)](docs/walkthrough/table-lineage.png)
+
+`LOAD_SETTLEMENTS` sums payments by branch. `BUILD_DAILY` joins those totals to the targets in `BRANCHES`. **No writer found** means the loaded file doesn't explain who populated that source.
+
+</details>
+
+<details>
+<summary><strong>Ask the explainer · Where does DIFFERENCE in DAILY_REPORT come from?</strong></summary>
+
+Open **Lineage explainer**, enter the question above and select **Explain**. The answer shows both source columns. Select **branch-lineage.sql · line 14** to read the matching insert.
+
+[![Lineage explainer shows the expression s.settled minus b.target and links to line 14 of the example.](docs/walkthrough/column-answer.png)](docs/walkthrough/column-answer.png)
+
+[Try four more questions](#lineage-explainer) · [Explore a live Oracle catalog](#oracle-procedure-workbench)
+
+</details>
+
+### Build a daily report
+
+Open **Applications → Business Intelligence → Try a daily report** and confirm your private copy. **Branch targets · Example** includes its own December 2026 data. You can start here without loading either SQL file.
+
+[![Branch settlements for 21 December. Delhi and Chennai need review, while all five branches together are 560 over target.](docs/walkthrough/dec-21.png)](docs/walkthrough/dec-21.png)
+
+Use the four tabs at the lower right of the app. Open each step below to follow the **same five rows** through the report.
+
+<details>
+<summary><strong>1 · Data</strong> — Which records are included?</summary>
+
+Set **Settlement date** to **21 December 2026** and choose **Apply**. The **Data sources** panel lists the six columns used by **Branch results**. Find Delhi and compare its **Settled** and **Target** values.
+
+[![Data shows five branches for one date, with six selected source columns on the right.](docs/walkthrough/data.png)](docs/walkthrough/data.png)
+
+[See how to bind a date to your own query](BI_REPORTS.md#change-one-date-across-the-whole-report)
+
+</details>
+
+<details>
+<summary><strong>2 · Workbook</strong> — How does the total reach 25,860?</summary>
+
+Select **Summary** at the bottom of the workbook, then select **B2**. The formula bar shows `=SUM(Branches!C3:C7)`. Those five cells hold the settled amounts. **D2** subtracts the combined target of 25,300.
+
+[![Workbook showing the Summary sheet with B2 selected and the SUM formula for the five branches.](docs/walkthrough/workbook.png)](docs/walkthrough/workbook.png)
+
+**Try it in Excel.** [Download the workbook with formulas](docs/examples/branch-formulas.xlsx). Change **Branches!C3** from 4,465 to 4,500. After recalculation, **Summary!B2** should be 25,895 and **Summary!D2** should be 595.
+
+</details>
+
+<details>
+<summary><strong>3 · Design</strong> — Why are some rows red?</summary>
+
+Select **Results by branch** once. In **Properties**, open **Conditional formatting**. Negative differences get a red row and **Review** status. Zero or positive differences get a green row and **On target** status. The colors come from the formatting rules. The status text comes from the dataset.
+
+[![Designer with the linked Branch results table selected and two conditional formatting rules in Properties.](docs/walkthrough/design.png)](docs/walkthrough/design.png)
+
+Double-click a heading to edit it. To start with a different page, open **Layouts** and [browse the five templates](BI_REPORTS.md#start-with-a-report-layout).
+
+</details>
+
+<details>
+<summary><strong>4 · Preview</strong> — What changes on 22 December?</summary>
+
+Change **Settlement date** to **22 December 2026** and choose **Apply**. Delhi is now 210 above target. Mumbai and Kolkata need review. The layout and saved default date stay the same.
+
+[![Preview for 22 December with updated status labels and daily totals.](docs/walkthrough/dec-22.png)](docs/walkthrough/dec-22.png)
+
+| Daily totals | [21 Dec](docs/walkthrough/dec-21.png) | [22 Dec](docs/walkthrough/dec-22.png) |
+| --- | ---: | ---: |
+| Settled | 25,860 | 25,475 |
+| Target | 25,300 | 25,300 |
+| Difference | +560 | +175 |
+
+Choose **Reset** to return to the saved date. For all 31 days, start the [worker](#oracle-flow-manager) and choose **Date range → Full month → Run period**. [Inspect the monthly preview](bi-samples/47-monthly-example.png) or [open the daily rows in Excel](bi-samples/Branch-targets.xlsx).
+
+</details>
+
+[Open the finished PDF](docs/examples/branch-report.pdf) · [Try the Excel formulas](docs/examples/branch-formulas.xlsx) · [Learn about sharing and revisions](BI_REPORTS.md#share-and-revise)
+
+### Manage daily work
+
+<details>
+<summary><strong>Drive</strong> — What changed in the saved query?</summary>
+
+Choose **Save SQL to Drive**. Open the saved file in **Drive → Edit file**, add `ORDER BY difference` on a new line and press <kbd>Ctrl</kbd> + <kbd>S</kbd>. Open **Version history → Changes** to compare the two versions. The example below also filters by report date.
+
+[![Drive compares versions 1 and 2 and highlights the new ORDER BY difference line.](docs/walkthrough/drive-history.png)](docs/walkthrough/drive-history.png)
+
+</details>
+
+<details>
+<summary><strong>Flow Manager</strong> — How would the two procedures become a daily job?</summary>
+
+In **Applications → Flow Manager → New workflow**, the two **Insert** blocks represent the two writes in the example. The first totals the payments and the second produces the report. Both use the workflow’s `:p_repdt` report date.
+
+[![An unpublished workflow with Roll up payments followed by Build daily report, sharing a single date input.](docs/walkthrough/flow-manager.png)](docs/walkthrough/flow-manager.png)
+
+This is an unpublished design. Running a workflow can change Oracle data. Use real, approved tables and [configure a test connection](#oracle-flow-manager) before running your own version.
+
+</details>
+
+<details>
+<summary><strong>Data Desk</strong> — How do I export a month into one workbook?</summary>
+
+In **Applications → Data Desk → Export reports**, use a read-only query with a date filter such as `WHERE s.report_date = :p_repdt`. Choose **From / To dates**, map `:p_repdt` to **Report date** and choose **One consolidated file**. **Preview file tree** shows the planned output.
+
+[![Data Desk with a December date range, one consolidated file and p_repdt mapped to the report date.](docs/walkthrough/data-desk.png)](docs/walkthrough/data-desk.png)
+
+The screenshot shows the setup. To run an export, use a configured Oracle connection, a query for tables you can read, and the worker. For the reverse direction, **Import data** lets you preview a file and map its columns to an Oracle table. [Read the Data Desk guide](#oracle-data-desk).
+
+</details>
+
+## Reference
+
+| I want to… | Open |
+| --- | --- |
+| Set up a local workspace | [Installation](#run-the-application) · [Settings](#settings) · [Tests](#verify-the-application) |
+| Understand SQL and procedures | [SQL analysis](#sql-analysis) · [Oracle catalogs](#oracle-procedure-workbench) · [Lineage questions](#lineage-explainer) |
+| Create diagrams and manage files | [Designer](#using-images-in-a-flowchart) · [Drive and access](#drive-and-access) · [Recovery](#drive-recovery) |
+| Prepare and share a report | [BI reports](#bi-reports) · [Visual guide](BI_REPORTS.md) · [Sample layouts](bi-samples/Report-layouts.pdf) |
+| Automate database work | [Flow Manager and worker](#oracle-flow-manager) · [Data Desk imports and exports](#oracle-data-desk) |
+
+[Back to the walkthrough](#interactive-walkthrough)
 
 ## Run the application
 
@@ -34,6 +211,10 @@ python -m pip install --no-index --find-links django_offline_packages Django==5.
 ```
 
 For PDF previews on an offline installation, also obtain the Pillow and pypdfium2 wheels from `requirements.txt` for the destination operating system and Python version.
+
+## SQL analysis
+
+Workbench parses SQL on the Django server. Optional Oracle metadata lookup reads table and column definitions from the database catalog. [Try the sample query](#trace-the-sql).
 
 The analyzer accepts SQL in Oracle, PostgreSQL, MySQL, SQLite, SQL Server, and Snowflake dialects. It supports SELECT, set operations, DML, and CREATE TABLE or VIEW AS SELECT forms represented by the analysis model. Oracle analysis includes inline views, legacy outer joins, correlated subqueries, hierarchical queries, ROWNUM, and analytic expressions such as LAST_VALUE and PARTITION BY. For Oracle `CREATE INDEX` and `CREATE UNIQUE INDEX`, the graph links the source table to the index and shows the columns used in its key expressions. Analysis does not execute the statement. Unsupported syntax returns a diagnostic.
 
@@ -87,15 +268,15 @@ The **Tables** sidebar searches tables and shows their known write counts. Selec
 
 In **Applications → Procedure Workbench**, open PL/SQL files and select **Analyze workspace**, or select schemas and **Load catalog**. For thousands of tables, choose **Load as → Database map** before loading, even for a single schema. It streams the catalog in batches and keeps the graph in a browser worker. Open **Lineage explainer** in either **Procedure details** or **Database map**. Select an object on the left or type a question. Use the schema name to distinguish objects with the same name.
 
-Try these questions with the package in `testing/pkg_upd_source4.sql` and the default `TRREPS` schema.
+Try these questions with [branch-lineage.sql](docs/examples/branch-lineage.sql) from the [walkthrough](#find-the-source). Use **Analyze workspace** with just this file open.
 
 | Question | What to look for |
 | --- | --- |
-| What populates TRREPS.EBRSUM? | Each write and its own source tables. Deletes are listed separately. |
-| Trace TRREPS.NOSTGPB | A path through the local `TLM_NOSTRO` table back to `GGTRREPS.TLM_NOSTRO`. |
-| What uses TRREPS.TLM_NOSTRO? | Direct SQL readers and downstream objects. |
-| Where does NOSTRO_USD in NOSTGPB come from? | The matched MERGE assignment and the calculation using currency and USD amount. |
-| Explain PKG_UPD_FROM_SOURCE5.TLM_NOSTRO | The routine's statements and their source lines. |
+| What populates DAILY_REPORT? | One insert by `BUILD_DAILY` that reads `SETTLEMENTS` and `BRANCHES`. |
+| Trace DAILY_REPORT | Two paths, one from `RAW_PAYMENTS` through `SETTLEMENTS` and one from `BRANCHES`. |
+| What uses SETTLEMENTS? | The reader `BUILD_DAILY` and its downstream table `DAILY_REPORT`. |
+| Where does DIFFERENCE in DAILY_REPORT come from? | The expression `s.settled - b.target` and its source columns. |
+| Explain BUILD_DAILY | The insert statement and a link to its source line. |
 
 Follow a linked object to ask about it, use **Back** to return, or select **View graph**. In a detailed analysis, click a file and line to open the source. In a database map, **Inspect SQL from Oracle** looks up the selected statement or definition and checks that the source still matches the scan. Use **Refresh** once for older snapshots that lack this evidence.
 
@@ -125,6 +306,10 @@ In **Jobs**, choose **Delete** to remove a finished transfer and its generated D
 ## Settings
 
 Copy `.env.example` to `.env` when setting up a new environment, then set a unique `SECRET_KEY`, `ALLOWED_HOSTS`, and a SQLite `DATABASE_URL`. Use `DEBUG=False` outside local development. The analysis stays read-only and does not use the configured Django database to execute SQL.
+
+## Interface
+
+The landing page, sign-in, registration and public previews use `templates/public_base.html`, `static/brand.css` and `static/brand.js`. Fonts resolve locally. The interactive workspaces keep their compact header and full-height editors. All screens share the Forest, Navy, Dusty Purple and Midnight themes.
 
 ## Application sections and Drive
 
@@ -190,6 +375,8 @@ Run details show the rows Oracle reports for the run's own SQL write blocks. An 
 Each attempt retains its revision, queue time, execution time, step status, row counts, and files. Child flows reuse a successful production run for the same revision, report date, and typed inputs. A Commit is required before calling a child after parent writes. Oracle commits and child workflow effects that completed earlier remain durable after a later failure.
 
 Independent workflows can run across worker slots. Flows reading or writing common tables are sequenced when one writes, and opaque routine calls reserve their Oracle profile until completion. Use Oracle grants and operational controls for synonyms, triggers, database links, or other dependencies invisible to SQL analysis. A run with an uncertain Oracle outcome blocks conflicting work until a Flow Manager administrator records reconciliation. Running cancellation takes effect at a step boundary, so the configured Oracle call timeout also governs responsiveness during a single long statement.
+
+## Drive and access
 
 Run `python manage.py migrate` to create the organization and Drive tables. Open **Settings → Access policies** to manage section roles and temporary assignments. Super-admins can assign roles to accounts or groups. Section admins can assign lower roles to individuals in their own section. Assignments can expire, and delegated access ends when the authority that issued it ends. A BI data steward can read, edit, and download BI files. Use **Share** on a file or folder in Drive to set its individual access policy.
 
