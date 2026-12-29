@@ -2,6 +2,10 @@
 
 QueryCanvas is a Django application for exploring SQL as interactive diagrams. Workbench parses submitted SQL locally. Its optional Oracle lookup reads table and column metadata from the database catalog.
 
+## Interface
+
+The visual layer lives in `static/brand.css` with supporting animation in `static/brand.js`. It upgrades the shared shell (sticky glass header, gradient buttons, scroll-reveal motion, global footer) on top of the original stylesheet, without changing any DOM structure the application JavaScript depends on. Typography uses Manrope for interface text and DM Mono for code and labels, loaded from Google Fonts with a non-blocking pattern and system-font fallbacks when offline. The landing page, sign-in and registration screens, and the phase previews were redesigned around this layer, and the four color themes (Forest, Navy, Dusty Purple, Midnight) all style the new components. Remove `brand.css` and `brand.js` from `templates/base.html` to return to the original presentation.
+
 ## Run the application
 
 Use Python 3.12 or later and install the project dependencies:
