@@ -329,6 +329,8 @@ Open **Applications → Business Intelligence → Try a daily report** for a pri
 
 **Create treasury example** demonstrates linked datasets. The [BI walkthrough](BI_REPORTS.md) covers Data, Workbook, Design and Preview, including how to [choose chart axes and inspect values](BI_REPORTS.md#choose-chart-columns), page through a large dataset and download Excel with formulas or values only. See the [example report](bi-samples/Treasury-layout.pdf) or [download the walkthrough and samples](bi-samples/BI-walkthrough.zip).
 
+To [compare a year of daily figures](BI_REPORTS.md#compare-a-year-of-daily-figures), choose **Design → Chart → Line**, set the date column and use **Add series** for each metric. Hover over any date to read all values together. [View the leap-year example](bi-samples/chart-year-preview.png).
+
 ### Using images in a flowchart
 
 Open **Designer**, **Edit flow** or **Edit ER**. Choose **Elements → Image** to pick one or more files, drop them onto the canvas or into a layout, or paste a screenshot with **Ctrl+V**. Signed-in users can use **Drive** beside **Image** to choose an image they can download. A batch is selected together and can be undone in one action.

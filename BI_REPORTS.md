@@ -80,7 +80,7 @@ Manual tables are part of the page design. They appear in PDF and JPEG and remai
 
 1. Open the latest saved report in **Preview**. You need a published **Date** or **Date and time** input and at least one visible report table. For a new report, follow [Change one date across the whole report](#change-one-date-across-the-whole-report) first.
 2. Choose **Date range** and the date to change each day. **Full month** and **Full year** use the selected report date. **Last 5 years** ends on that date. You can also type your own start and end dates. Apply other filters before starting.
-3. Choose **Run period**. Both dates count. The worker runs the saved logic once per day and recalculates each workbook. Each table gets a leading `REP-DATE` for the loop date, followed by its original columns, including any `REPORT_DATE`. A day with no detail rows contributes no invented detail. Summary tables can still have totals for that day. Text, standalone fields and charts use the last day.
+3. Choose **Run period**. Both dates count. The worker runs the saved logic once per day and recalculates each workbook. Each table gets a leading `REP-DATE` for the loop date, followed by its original columns, including any `REPORT_DATE`. A day with no detail rows contributes no invented detail. Summary tables can still have totals for that day. Charts with **Plot every day in Date range** enabled span the whole period, even when the detail table is split into batches. Text, standalone fields and other charts use the last day.
 4. Use **Batch** to see more results and **Page** to move within a batch. **Download daily rows · Excel** includes every batch of the visible report tables, with one worksheet per table and additional sheets for Excel overflow. It includes calculated values. To download granular rows, place a detail table in the report and enable browsing later batches on that linked table. Publishing only summaries shares only summaries. PDF covers the current batch and JPEG captures one page.
 5. Choose **Single day** to return to the original report, **Cancel** to stop work, or **Refresh** to fetch fresh rows. Repeating a run can reuse results for six hours. A changed publication, dataset version, parameter or access rule can require a new run. Prior versions and personal views use single-day mode.
 
@@ -234,12 +234,21 @@ Select **Update preview** and **Save report**. Check print ranges and formula re
 
 1. Select **Design → Chart**. The **Properties** pane opens with the workbook table, chart type and column choices. Select a table by name, choose **Whole worksheet**, or enter a custom range with the headings in its first row. To include calculated columns beside a linked table, extend the range to include them.
 2. In the treasury example, use **Detail** and `A3:C10`. Choose **Line**, set **X axis** to **A · Report date**, and **Y axis** to **C · Transactions**. The chart skips column B. A horizontal bar chart places categories on Y and values on X. Pie and donut charts use slice labels and nonnegative values.
-3. Keep **One point per row** for daily figures. To combine repeated labels in the selected workbook rows, choose **Sum**, **Average**, **Count nonempty**, **Minimum** or **Maximum**. For totals over an entire large dataset, build a grouped summary in Workbook first. The printable frame supports up to 40 points for column, horizontal bar, line and area charts, or 12 for pie and donut. If labels are crowded, enlarge the frame or narrow the range.
+3. Keep **One point per row** for daily figures. To combine repeated labels in the selected workbook rows, choose **Sum**, **Average**, **Count nonempty**, **Minimum** or **Maximum**. For totals over an entire large dataset, build a grouped summary in Workbook first. Use **Add series** to compare up to eight value columns on one scale. Line, area, column and horizontal bar charts support up to 10,000 categories within the workbook limits. Printed pie and donut charts take one series and up to 12 slices.
 4. Hover over a mark or a slice's legend entry in Design or Preview to see its value. In Preview, press **Tab** to focus a chart and the arrow keys to step through points. **Escape** dismisses the tooltip. PDF and JPEG retain the chart as static artwork.
 
 ![Choosing Region and Cost from a three-column table, with the North value highlighted](bi-samples/chart-setup.png)
 
 For a separate interactive dashboard, open **Preview → Charts** as an editor. Choose a worksheet and add a chart. The widget settings let you choose columns, grouping and number format. Place a chart on the Design page to include it in the printed report.
+
+### Compare a year of daily figures
+
+![A leap year of daily Revenue, Target and Cost with all three readings for February 29](bi-samples/chart-year-preview.png)
+
+1. If the workbook already contains a year of data, select the headings and rows in date order. For example, use `A1:D367` for 366 days with **REPORT_DATE**, **Revenue**, **Target** and **Cost**. The axis uses workbook order. For a paged dataset, make sure the selected batch or summary includes all the dates you need.
+2. Open **Design → Chart** and choose **Line**. Set **X axis** to **REPORT_DATE** and **Y axis** to **Revenue**. Choose **Add series** twice and select **Target** and **Cost**. [See the setup panel](bi-samples/chart-year-design.png). If several rows share a date, choose a summary such as **Sum** to calculate each column separately.
+3. If the query returns **one day per run**, enable **Plot every day in Date range**, save the report and choose **Preview → Date range → Full year → Run period**. The worker uses the loop date for each day. This option starts enabled for new charts with a recognized date heading. Existing charts keep their prior behavior until you enable it. A chart-only period downloads the plotted data in Excel. Reports with detail tables keep their granular table export.
+4. Hover anywhere across the plot to compare that day's values. In Preview, focus the chart and use the arrow keys for one step, Page Up or Page Down for 30 steps, or Home and End for the first and last dates. The page spaces axis captions to fit and leaves gaps for missing readings.
 
 ### 4. Preview and download
 

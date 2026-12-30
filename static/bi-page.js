@@ -19,6 +19,11 @@
     const aggregates = { sum: "Sum", average: "Average", count: "Count", min: "Minimum", max: "Maximum" };
     const formats = { number: "Number", compact: "Compact", percent: "Percent", USD: "USD", EUR: "EUR", GBP: "GBP", INR: "INR" };
     const palette = ["#22826b", "#4775c5", "#9471c7", "#db9034", "#d4695b", "#4299b3"];
+    const seriesColors = item => [item.color, ...palette.filter(c => c !== item.color.toLowerCase()), "#b45385", "#728d3d", "#987456"];
+    const multi = type => Object.hasOwn(charts, type) && !circular(type);
+    const seriesColumns = item => [item.value, ...(item.extraValues || [])];
+    const maxSeries = 8;
+    const tracks = new WeakMap();
     const paths = {
         kpi: "M3 5h18v14H3z M8 10v4 M15 9l-4 6 M12 9h.01 M15 15h.01",
         bar: "M4 20V9h3v11z M11 20V4h3v16z M18 20v-7h3v7z",
@@ -96,7 +101,7 @@
 
     function chartColumns(range) {
         const columns = headers.flatMap((_, i) => i >= range.left && i <= range.right ? [i] : []);
-        const sample = matrix.slice(range.top + 1, Math.min(range.end, range.top + 101));
+        const sample = matrix.slice(range.top + 1, range.end);
         const numbers = columns.filter(i => sample.some(row => numeric(row?.[i]) !== null));
         const group = columns.find(i => !numbers.includes(i) && String(matrix[range.top]?.[i] ?? "").trim()) ?? columns[0] ?? 0;
         const value = numbers.find(i => i !== group) ?? numbers[0] ?? group;
@@ -130,6 +135,11 @@
         if (range && result.range) {
             result.value = clamp(result.value, range.left, range.right);
             result.group = clamp(result.group, range.left, range.right);
+        }
+        if (multi(type) && Array.isArray(source.extraValues)) {
+            const extras = source.extraValues.filter(i => Number.isInteger(i) && i !== result.group &&
+                i !== result.value && i >= (range?.left ?? 0) && i <= (range?.right ?? 16383));
+            if (extras.length) result.extraValues = [...new Set(extras)].slice(0, maxSeries - 1);
         }
         result.aggregate = Object.hasOwn(aggregates, source.aggregate) ? String(source.aggregate) : metrics.length ? "sum" : "count";
         result.format = Object.hasOwn(formats, source.format) ? String(source.format) : "number";
@@ -214,18 +224,24 @@
     }
 
     function seriesFor(rows, item) {
-        const groups = new Map(), values = [];
+        const groups = new Map(), values = [], cols = seriesColumns(item);
         for (const row of rows) {
-            const raw = row[item.value];
-            const value = item.aggregate === "count" && raw != null && raw !== "" ? 1 : numeric(raw);
-            if (value == null) continue;
-            values.push(value);
-            if (item.type === "kpi") continue;
             const key = String(row[item.group] ?? "") || "(Blank)";
-            if (!groups.has(key)) groups.set(key, []);
-            groups.get(key).push(value);
+            for (let i = 0; i < cols.length; i++) {
+                const raw = row[cols[i]];
+                const value = item.aggregate === "count" && raw != null && raw !== "" ? 1 : numeric(raw);
+                if (value == null) continue;
+                if (item.type === "kpi") { values.push(value); continue; }
+                if (!groups.has(key)) groups.set(key, Array.from(cols, () => []));
+                groups.get(key)[i].push(value);
+            }
         }
-        const points = Array.from(groups, ([name, rows]) => ({ name, value: aggregate(rows, item.aggregate) }));
+        // Match on the category, never on a compacted row index. A missing
+        // measurement leaves a gap instead of moving the next day's value.
+        const points = Array.from(groups, ([name, group]) => {
+            const series = group.map(col => col.length ? aggregate(col, item.aggregate) : null);
+            return { name, value: series[0], series };
+        });
         return { values, points };
     }
 
@@ -257,6 +273,7 @@
         if (item.type === "table") return "Data breakdown";
         if (item.type === "text") return "";
         const top = parseRange(item.range)?.top;
+        if (item.extraValues?.length) return `${1 + item.extraValues.length} series by ${header(item.group, top)}`;
         const value = published(item)?.metric || header(item.value, top);
         const label = item.aggregate === "sum" ? value : `${aggregates[item.aggregate]} of ${value}`;
         return item.type === "kpi" ? label : `${label} by ${published(item)?.dimension || header(item.group, top)}`;
@@ -286,59 +303,121 @@
         return `<g tabindex="0" role="img" class="bp-point" data-name="${escape(name)}" data-value="${escape(info)}" aria-label="${escape(name+", "+info)}">`;
     }
 
-    function horizontal(item,w,h,points) {
-        const visible=points.slice(0,Math.max(1,Math.floor((h-50)/22)));
-        const values=visible.map(p=>p.value), min=Math.min(...values,0), max=Math.max(...values,0);
-        const step=(h-52)/visible.length, left=w*.28, scale=(w*.48)/(max-min||1);
-        const zero=left-min*scale;
-        let out=line(zero,42,zero,h-10);
-        visible.forEach(({name,value},i)=>{
-            const y=42+step*(i+.5), length=value*scale, height=Math.min(step*.6,28);
-            out+=mark(item,name,value)+rect(zero+Math.min(0,length),y-height/2,Math.max(1,Math.abs(length)),height,item.color,3);
-            out+=text(left-8,y+4,name,left-20,12,theme.muted,400,"end");
-            out+=text(w-14,y+4,format(value,item.format),w*.24-20,12,theme.ink,600,"end")+"</g>";
-        });
-        if(visible.length<points.length) out+=text(w-20,29,`First ${visible.length} of ${points.length}`,100,11,theme.muted,400,"end");
-        return out;
-    }
-    function plot(item, w, h, points) {
-        if(item.type==="horizontal") return horizontal(item,w,h,points);
-        const limit = Math.max(1, Math.floor((w - 76) / (item.type === "bar" ? 28 : 9)));
-        const visible = points.slice(0, limit);
-        const values = visible.map(p => p.value);
-        const min = Math.min(0, ...values), max = Math.max(0, ...values);
-        const step = (max - min || 1) / 4;
-        const base = 10 ** Math.floor(Math.log10(step));
-        const tick = ([1, 2, 2.5, 5, 10].find(n => base * n >= step) || 10) * base;
-        const low = Math.floor(min / tick) * tick, high = Math.ceil(max / tick) * tick || (low === 0 ? tick : 0);
-        const left = 58, bottom = h - 34, dx = (w - left - 18) / visible.length;
-        const x = (i) => left + dx * (i + .5);
-        const y = (v) => bottom - (bottom - 58) * ((v - low) / (high - low));
+    // The interactive target covers the entire plot. One moving guide and
+    // one SVG path per series keep the DOM independent of the row count.
+    function plot(item, w, h, points, tile) {
+        const sideways = item.type === "horizontal";
+        const bars = sideways || item.type === "bar";
+        const columns = published(item) ? [item.value] : seriesColumns(item);
+        const names = columns.map(i => published(item)?.metric || header(i, parseRange(item.range)?.top));
+        const colors = seriesColors(item);
+        const legendCols = Math.max(1, Math.min(names.length, Math.floor((w - 26) / 96)));
+        const legendHeight = names.length === 1 ? 0 : Math.ceil(names.length / legendCols) * 18;
+        const left = sideways ? Math.min(108, w * .31) : 56;
+        const right = w - 15, bottom = h - 30, top = 49 + legendHeight;
+        if (bottom - top < 42 || right - left < 48) return center(w, h, "Enlarge this chart");
         let out = "";
-        for (let i = 0; i <= Math.round((high - low) / tick) && i <= 8; i++) {
-            const n = low + tick * i;
-            out += line(left, y(n), w - 18, y(n));
-            out += text(left - 8, y(n) + 4, format(n, item.format === "percent" ? "percent" : "compact"), 46, 11, theme.muted, 400, "end");
+        if (legendHeight) {
+            const width = (w - 28) / legendCols;
+            names.forEach((label, i) => {
+                const x = 16 + (i % legendCols) * width, y = 48 + 18 * Math.floor(i / legendCols);
+                out += rect(x, y - 8, 9, 9, colors[i], 2) + text(x + 14, y, label, width - 20, 11, theme.ink, 500);
+            });
         }
-        if (item.type === "line" || item.type==="area") {
-            const coords = visible.map((p, i) => `${x(i)},${y(p.value)}`).join(" ");
-            if(item.type==="area") out+=`<polygon points="${x(0)},${y(0)} ${coords} ${x(visible.length-1)},${y(0)}" fill="${item.color}" opacity=".18"/>`;
-            out += `<polyline points="${coords}" stroke="${item.color}" stroke-width="2.5" stroke-linejoin="round" fill="none"/>`;
-        }
-        const stride = Math.ceil(48 / dx);
-        visible.forEach(({ name, value }, i) => {
-            const barWidth = Math.min(70, dx * .58);
-            out += mark(item,name,value);
-            if (item.type === "bar") {
-                out += rect(x(i) - barWidth / 2, Math.min(y(value), y(0)), barWidth, Math.max(1,Math.abs(y(value) - y(0))), item.color, 4);
-            } else {
-                out += `<circle cx="${x(i)}" cy="${y(value)}" r="4" fill="${item.color}" stroke="${theme.surface}" stroke-width="1.5"/>`;
+
+        let scale = 0, min = 0, max = 0;
+        for (const point of points) {
+            for (const v of point.series || [point.value]) {
+                if (v == null) continue;
+                if (!Number.isFinite(v)) return center(w, h, "Check the numeric values");
+                scale = Math.max(scale, Math.abs(v));
+                min = Math.min(min, v);
+                max = Math.max(max, v);
             }
-            if (dx >= 58) out += text(x(i), y(value) + (value < 0 ? 14 : -9), format(value, item.format), dx - 6, 11, theme.ink, 600, "middle");
-            if (i % stride === 0) out += text(x(i), h - 13, name, Math.min(dx * stride - 4, 2 * (w - x(i) - 4)), 11, theme.muted, 400, "middle");
-            out += "</g>";
-        });
-        if (visible.length < points.length) out += text(w - 20, 29, `First ${limit} of ${points.length}`, 100, 11, theme.muted, 400, "end");
+        }
+        scale ||= 1;
+        const low = min / scale, high = max / scale || (min === 0 ? 1 : 0);
+        const length = sideways ? bottom - top : right - left;
+        const step = length / points.length;
+        const category = i => (sideways ? top : left) + (i + .5) * step;
+        const axis = v => {
+            const ratio = (v / scale - low) / (high - low);
+            return sideways ? left + ratio * (right - left) : bottom - ratio * (bottom - top);
+        };
+        const zero = axis(0);
+        const ticks = clamp(Math.floor((sideways ? right - left : bottom - top) / (sideways ? 72 : 32)), 1, 5);
+        for (let i = 0; i <= ticks; i++) {
+            const v = (low + (high - low) * i / ticks) * scale, pos = axis(v);
+            const label = format(v, item.format === "percent" ? "percent" : "compact");
+            if (sideways) {
+                out += line(pos, top, pos, bottom);
+                out += text(pos, h - 10, label, 56, 11, theme.muted, 400, i === ticks ? "end" : "middle");
+            } else {
+                out += line(left, pos, right, pos);
+                out += text(left - 7, pos + 4, label, left - 12, 11, theme.muted, 400, "end");
+            }
+        }
+        const captions = Math.min(points.length, Math.max(1, Math.floor(length / (sideways ? 21 : 84))));
+        for (let i = 0; i < captions; i++) {
+            const index = Math.round(i * (points.length - 1) / Math.max(1, captions - 1));
+            const pos = category(index), name = points[index].name;
+            if (sideways) out += text(left - 8, pos + 4, name, left - 14, 11, theme.muted, 400, "end");
+            else {
+                const room = length / captions;
+                const x = clamp(pos, left + room / 2, right - room / 2);
+                out += text(x, h - 10, name, room - 4, 11, theme.muted, 400, "middle");
+            }
+        }
+
+        const f = n => Math.round(n * 1000) / 1000;
+        const groupWidth = Math.min(82, step * .82), band = groupWidth / names.length;
+        const details = names.length === 1 && step >= (sideways ? 21 : 56);
+        for (let s = 0; s < names.length; s++) {
+            let d = "", fill = "", start = null, last;
+            const close = () => {
+                if (start !== null && item.type === "area") fill += "L" + last + " " + f(zero) + "Z";
+                if (start !== null && start === last && step <= 8) d += "h.01";
+                start = null;
+            };
+            for (let i = 0; i < points.length; i++) {
+                const p = points[i], value = p.series ? p.series[s] : p.value;
+                if (value == null) { close(); continue; }
+                const a = f(category(i)), v = f(axis(value));
+                if (bars) {
+                    const edge = f(a - groupWidth / 2 + (s + .05) * band);
+                    const extent = f(Math.abs(v - zero)), width = f(band * .9), origin = f(Math.min(v, zero));
+                    d += sideways ? "M" + origin + " " + edge + "h" + extent + "v" + width + "h-" + extent + "Z"
+                                  : "M" + edge + " " + origin + "h" + width + "v" + extent + "h-" + width + "Z";
+                } else {
+                    const pair = a + " " + v;
+                    d += (start === null ? "M" : "L") + pair;
+                    if (item.type === "area") fill += (start === null ? "M" + a + " " + f(zero) : "") + "L" + pair;
+                    start ??= a;
+                    last = a;
+                    if (step > 8) out += '<circle cx="' + a + '" cy="' + v + '" r="3" fill="' + colors[s] + '"/>';
+                }
+                if (details) {
+                    const label = format(value, item.format);
+                    if (sideways) {
+                        const nearRight = v > right - 62;
+                        out += text(v + (nearRight ? -5 : 5), a + 4, label, 58, 11, theme.ink, 600, nearRight ? "end" : "start");
+                    } else out += text(a, v + (value < 0 ? 13 : -6), label, step - 4, 11, theme.ink, 600, "middle");
+                }
+            }
+            close();
+            if (fill) out += '<path d="' + fill + '" fill="' + colors[s] + '" opacity=".14"/>';
+            out += '<path d="' + d + '" ' + (bars ? 'fill="' + colors[s] + '"' :
+                'stroke="' + colors[s] + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"') + '/>';
+        }
+        if (tile) {
+            tracks.set(tile, { item, points, names, sideways, step, index: 0 });
+            out += '<g class="bp-point bp-track" tabindex="0" role="slider" aria-label="Compare by ' +
+                escape(published(item)?.dimension || header(item.group, parseRange(item.range)?.top)) + '" aria-valuemin="1" aria-valuemax="' +
+                points.length + '" aria-valuenow="1" data-count="' + points.length + '">' +
+                rect(left, top, right - left, bottom - top, "transparent") +
+                '<path d="' + (sideways ? "M" + left + " " + top + "H" + right : "M" + left + " " + top + "V" + bottom) +
+                '" stroke="' + theme.ink + '" stroke-dasharray="3 3" pointer-events="none"/></g>';
+        }
         return out;
     }
 
@@ -423,8 +502,8 @@
         return out;
     }
 
-    function graphics(item, w, h) {
-        const titleWidth = item.type === "table" ? w * .42 : w - (Object.hasOwn(charts,item.type) && !circular(item.type) ? 126 : 36);
+    function graphics(item, w, h, tile) {
+        const titleWidth = item.type === "table" ? w * .42 : w - 64;
         const title = rect(18, 16, 4, 16, item.color, 2) + text(31, 29, titleFor(item), titleWidth, 15, theme.ink, 650);
         if (item.type === "text") return (item.title ? title : "") + note(item, w, h);
         const range = parseRange(item.range);
@@ -434,14 +513,14 @@
             if (!display.count) return title + center(w,h,"No matching rows");
             if (item.type === "table") return title + table(item,w,h,display.rows.slice(),{left:0,top:0});
             if (item.type === "kpi") return kpi(item,w,h,{length:display.count});
-            return title + (circular(item.type) ? donut(item,w,h,display.points) : plot(item,w,h,display.points));
+            return title + (circular(item.type) ? donut(item,w,h,display.points) : plot(item,w,h,display.points,tile));
         }
         const rows = rowsFor(range);
         if (rows.length && item.type === "table") return title + table(item, w, h, rows, range);
         const { points, values } = seriesFor(rows, item);
-        if (!values.length) return title + center(w, h, rows.length ? "No numeric values" : "No matching rows");
+        if (!values.length && !points.length) return title + center(w, h, rows.length ? "No numeric values" : "No matching rows");
         if (item.type === "kpi") return kpi(item, w, h, values);
-        return title + (circular(item.type) ? donut(item, w, h, points) : plot(item, w, h, points));
+        return title + (circular(item.type) ? donut(item, w, h, points) : plot(item, w, h, points, tile));
     }
 
 
@@ -457,7 +536,7 @@
         const label = titleFor(item) || typeNames[item.type];
         tile.setAttribute("aria-label", label);
         tile.querySelector(".bp-configure").setAttribute("aria-label", `Configure ${label}`);
-        tile.querySelector("svg").innerHTML = graphics(item, w, h);
+        tile.querySelector("svg").innerHTML = graphics(item, w, h, tile);
     }
 
     function resize() {
@@ -569,8 +648,8 @@
             `<label>${label}<input data-field="${key}" maxlength="${max}" value="${escape(record[key])}" placeholder="${escape(placeholder)}"></label>`;
         const number = (key, label, min, max) =>
             `<label>${label}<input data-field="${key}" type="number" min="${min}" max="${max}" value="${record[key]}"></label>`;
-        const dropdown = (key, label, opts) => `<label>${label}<select data-field="${key}">${Object.entries(opts).map(([value, label]) =>
-            `<option value="${value}" ${String(record[key]) === value ? "selected" : ""}>${escape(label)}</option>`).join("")}</select></label>`;
+        const dropdown = (key, label, opts, current = record[key]) => `<label>${label}<select data-field="${key}">${Object.entries(opts).map(([value, label]) =>
+            `<option value="${value}" ${String(current) === value ? "selected" : ""}>${escape(label)}</option>`).join("")}</select></label>`;
         const columns = (range) => Object.fromEntries(headers.flatMap((_, i) =>
             !range || i >= range.left && i <= range.right ? [[i, `${columnName(i)} · ${header(i, range?.top)}`]] : []));
         let content = input("title", item ? "Widget title" : "Page title", 128, item ? titleFor(item) : "");
@@ -593,8 +672,26 @@
                 if (item.type !== "table") {
                     const opts = columns(range);
                     const round=circular(item.type), swapped=item.type==="horizontal";
-                    if (item.type !== "kpi") content += dropdown("group", round?"Slice labels":swapped?"Y axis · Category":"X axis · Category", opts);
-                    content += dropdown("value",item.type==="kpi"?"Value column":round?"Slice values":swapped?"X axis · Value":"Y axis · Value",opts);
+                    const selected = seriesColumns(item), colors = seriesColors(item);
+                    const available = current => Object.fromEntries(Object.entries(opts).filter(([key]) =>
+                        +key === current || !selected.includes(+key) && +key !== item.group));
+                    if (item.type !== "kpi") content += dropdown("group", round?"Slice labels":swapped?"Y axis · Category":"X axis · Category",
+                        multi(item.type) && selected.length > 1 ? available(item.group) : opts);
+                    if (!multi(item.type)) content += dropdown("value", round ? "Slice values" : "Value column", opts);
+                    else {
+                        selected.forEach((col, i) => {
+                            const label = i ? "Series " + (i + 1) : swapped ? "X axis · Value" : "Y axis · Value";
+                            content += `<div class="bp-series" style="--series:${colors[i]}">` +
+                                dropdown(i ? "series-" + i : "value", label, available(col), col) +
+                                (i ? `<button type="button" data-action="remove-series" data-series="${i}" aria-label="Remove series ${i+1}">${icon("close")}</button>` : "") + "</div>";
+                        });
+                        if (selected.length < maxSeries) {
+                            const numbers = chartColumns(range).numbers;
+                            const next = Object.keys(available()).find(key => item.aggregate === "count" || numbers.includes(+key));
+                            content += `<button type="button" data-action="add-series" ${next ? 'data-column="' + next + '"' : 'disabled'}>+ Add series</button>`;
+                            if (!next) content += "<small>Extend the sheet range to include another value column.</small>";
+                        }
+                    }
                     content += `<div class="bp-pair">${dropdown("aggregate", "Calculate", aggregates)}${dropdown("format", "Format", formats)}</div>`;
                 }
             }
@@ -613,7 +710,13 @@
         if (!editing) return;
         const before = state(), item = page.widgets[selected];
         if (item) {
-            const patch=key==="range" && Object.hasOwn(charts,item.type) ? chartDefaults(value) : {[key]: value};
+            let patch = {[key]: value};
+            if (key === "range" && Object.hasOwn(charts,item.type)) {
+                const range = parseRange(value);
+                if (range.top !== parseRange(item.range)?.top || [item.group, item.value].some(i => i < range.left || i > range.right)) {
+                    patch = { ...chartDefaults(value), extraValues: [] };
+                }
+            }
             const changed = widget({ ...item, ...patch });
             page.widgets[selected] = changed;
             viewSorts.delete(item);
@@ -650,6 +753,11 @@
                 $(".bp-hint").textContent = "Enter two cell addresses, e.g. B2:D10. The first row must contain headers.";
                 return;
             }
+        }
+        if (key.startsWith("series-")) {
+            const extras = page.widgets[selected].extraValues.slice();
+            extras[Number(key.slice(7)) - 1] = Number(value);
+            return update("extraValues", extras);
         }
         if (input.type === "number" || ["value", "group", "filter"].includes(key)) value = Number(value);
         update(key, value);
@@ -689,6 +797,15 @@
             case "undo": history(undo, redo); break;
             case "redo": history(redo, undo); break;
             case "duplicate": add(null, page.widgets[selected]); break;
+            case "add-series": {
+                const extras = [...(page.widgets[selected].extraValues || []), Number(button.dataset.column)];
+                update("extraValues", extras);
+                fields.querySelector(`[data-field="series-${extras.length}"]`)?.focus();
+                break;
+            }
+            case "remove-series":
+                update("extraValues", page.widgets[selected].extraValues.filter((_, i) => i + 1 !== Number(button.dataset.series)));
+                break;
             case "remove": {
                 const before = state();
                 viewSorts.delete(page.widgets[selected]);
@@ -709,12 +826,39 @@
     });
 
     function inspect(event) {
-        const point=event.target.closest(".bp-point");
-        if(point && !drag?.moved) BICharts.show(point,point.dataset.name,point.dataset.value,event.type==="focusin"?null:event);
-        else BICharts.hide();
+        const point = event.target.closest(".bp-point");
+        if (!point || drag?.moved) return BICharts.hide();
+        const track = tracks.get(point.closest(".bp-tile"));
+        if (!track) return BICharts.show(point, point.dataset.name, point.dataset.value, event.type==="focusin" ? null : event);
+        const {item, points, names, sideways, step} = track;
+        const box = point.firstElementChild.getBoundingClientRect();
+        let pos = track.index;
+        if (event.type === "keydown") {
+            const target = { ArrowRight:pos+1, ArrowDown:pos+1, ArrowLeft:pos-1, ArrowUp:pos-1, Home:0, End:points.length-1 };
+            if (!Object.hasOwn(target, event.key)) return;
+            event.preventDefault();
+            pos = target[event.key];
+        } else if (event.type !== "focusin") {
+            const fraction = sideways ? (event.clientY - box.top) / box.height : (event.clientX - box.left) / box.width;
+            pos = Math.floor(fraction * points.length);
+        }
+        track.index = clamp(pos, 0, points.length - 1);
+        const {name, series, value} = points[track.index];
+        const details = names.map((label, i) => aggregates[item.aggregate] + " of " + label + " · " +
+            format(series ? series[i] : value, item.format)).join("\n");
+        const offset = step * (track.index + .5);
+        point.lastElementChild.setAttribute("transform", sideways ? "translate(0," + offset + ")" : "translate(" + offset + ",0)");
+        point.setAttribute("aria-valuenow", track.index + 1);
+        point.setAttribute("aria-valuetext", name + ", " + details);
+        const cursor = event.type.startsWith("pointer") ? event : {
+            clientX: box.left + (sideways ? box.width / 2 : offset),
+            clientY: box.top + (sideways ? offset : box.height / 2),
+        };
+        BICharts.show(point, name, details, cursor);
     }
     grid.addEventListener("pointermove",inspect);
     grid.addEventListener("focusin",inspect);
+    grid.addEventListener("keydown", event => { if (event.target.closest(".bp-track")) inspect(event); });
     grid.addEventListener("focusout",BICharts.hide);
     grid.addEventListener("pointerleave",BICharts.hide);
     grid.addEventListener("pointerdown", event => {

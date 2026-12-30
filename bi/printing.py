@@ -522,9 +522,14 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
             elif kind == "bar":
                 if item["sheet"] >= len(matrices):
                     raise ValidationError("Select an existing worksheet for the chart.")
-                matrix = matrices[item["sheet"]]
-                extent = region(item["range"]) if item.get("range") else (0, 0, len(matrix), 100)
-                labels, rows = chart_data(item, matrix, extent)
+                combined = (tables or {}).get(id(item))
+                if combined is not None:
+                    # The worker already projected and aggregated each day.
+                    labels, rows = combined[0], combined[1:]
+                else:
+                    matrix = matrices[item["sheet"]]
+                    extent = region(item["range"]) if item.get("range") else (0, 0, len(matrix), 100)
+                    labels, rows = chart_data(item, matrix, extent)
                 chart = {"color": accent, **item, "title": tokens(item.get("title", ""))}
                 draw_chart(pdf, chart, labels, rows, (x, top, span, depth),
                            fonts(item), text, rect, fmt, chart_points=chart_points if page_no == preview_page else None,

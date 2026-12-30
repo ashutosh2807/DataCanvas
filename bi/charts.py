@@ -1,4 +1,4 @@
-"""Single-series vector charts in the report designer's printable frames."""
+"""Vector charts in the report designer's printable frames."""
 
 from decimal import Decimal
 import math
@@ -25,93 +25,121 @@ def validate_chart(item, width):
         raise ValidationError("Check the chart type and label size.")
     if item.get("chartAggregate", "none") not in ("none", *_AGGREGATES):
         raise ValidationError("Choose how to summarize the chart values.")
-    x, y = item.get("xColumn", 0), item.get("yColumn", 1)
-    if any(type(c) is not int or not 0 <= c < width for c in (x, y)):
-        raise ValidationError("Choose both chart columns within the selected range.")
-    if x == y:
-        raise ValidationError("Choose different columns for the chart categories and values.")
+    extra = item.get("extraYColumns", [])
+    if not isinstance(extra, list) or len(extra) > 7:
+        raise ValidationError("Choose up to eight value columns per chart.")
+    if type(item.get("periodSeries", False)) is not bool:
+        raise ValidationError("Choose whether to chart every day in a date range.")
+    if item.get("chart") in ("pie", "donut") and (extra or item.get("periodSeries")):
+        raise ValidationError("Use a line, area, column or bar chart to compare series or days.")
+    columns = [item.get("xColumn", 0), item.get("yColumn", 1), *extra]
+    if any(type(c) is not int or not 0 <= c < width for c in columns):
+        raise ValidationError("Choose chart columns within the selected range.")
+    if len(set(columns)) != len(columns):
+        raise ValidationError("Choose different columns for the category and each value series.")
 
 
-def chart_data(item, matrix, bounds):
-    """Project by position before dropping empty columns. Offsets travel with a moved table."""
+def chart_data(item, matrix, bounds, *, day=None, additional=()):
+    """Project selected columns before grouping. A period run supplies the category for each day."""
+    from itertools import chain
+
     top, left, end, right = bounds
     if top >= len(matrix):
         raise ValidationError("Choose a chart range with headings and data.")
     width = min(right, max(map(len, matrix[top:end]))) - left
     validate_chart(item, width)
-    x, y = item.get("xColumn", 0), item.get("yColumn", 1)
+    columns = [item.get("xColumn", 0), item.get("yColumn", 1), *item.get("extraYColumns", [])]
     method = item.get("chartAggregate", "none")
-    if "xColumn" not in item and "yColumn" not in item:
+    if "xColumn" not in item and "yColumn" not in item and len(columns) == 2:
         # Legacy two-column charts ignored empty spacer columns.
         used = sorted({i for row in matrix[top:end] for i, cell in enumerate(row[left:right])
                        if cell is not None and cell != ""})
         if len(used) == 2:
-            x, y = used
-    x, y = left + x, left + y
+            columns = used
 
     def cell(row, index):
         return row[index] if index < len(row) else None
 
     labels = []
-    for column in (x, y):
-        value = cell(matrix[top], column)
-        labels.append(str(value) if value not in (None, "") else f"Column {column+1}")
-    limit = 12 if item.get("chart") in ("pie", "donut") else 40
+    for column in columns:
+        value = cell(matrix[top], left + column)
+        label = str(value) if value not in (None, "") else f"Column {left+column+1}"
+        if labels and method != "none":
+            label = f"{_AGGREGATES[method]} of {label}"
+        labels.append(label)
+    if day:
+        labels[0] = "REP-DATE"
+
+    # Keep just one accumulator per category and metric, including for paged
+    # period sources. A missing metric never removes its siblings or becomes zero.
     rows, groups = [], {}
-    for row in matrix[top+1:end]:
-        category, value = cell(row, x), cell(row, y)
-        if value in (None, "") and (category in (None, "") or method != "none"):
+    limit = 12 if item.get("chart") in ("pie", "donut") else 10000
+    for row in chain((r[left:right] for r in matrix[top+1:end]), additional):
+        category = day or cell(row, columns[0])
+        values = [cell(row, c) for c in columns[1:]]
+        values = [None if v == "" else v for v in values]
+        if all(v is None for v in values) and (day or category in (None, "") or method != "none"):
             continue
         if category is None or not str(category).strip():
             raise ValidationError("Choose a category column with a label for each value.")
-        if method != "count" and (type(value) not in (int, float, Decimal) or not math.isfinite(value)):
-            raise ValidationError("Choose a numeric value column or use Count to count nonempty cells.")
+        if method != "count" and any(v is not None and (
+                type(v) not in (int, float, Decimal) or not math.isfinite(v)) for v in values):
+            raise ValidationError("Choose numeric value columns or use Count to count nonempty cells.")
         if method == "none":
-            rows.append((category, value))
+            rows.append((category, *values))
         else:
             key = " ".join(str(category).split())
-            groups.setdefault(key, []).append(value)
+            if key not in groups:
+                groups[key] = [[None, 0] for _ in values]
+            for state, value in zip(groups[key], values):
+                if value is None:
+                    continue
+                state[1] += 1
+                if method == "count":
+                    state[0] = state[1]
+                elif method in ("min", "max"):
+                    compare = min if method == "min" else max
+                    state[0] = value if state[0] is None else compare(state[0], value)
+                else:
+                    state[0] = (state[0] or 0) + Decimal(str(value))
         if len(rows) > limit or len(groups) > limit:
-            raise ValidationError(f"This chart fits up to {limit} points. Group repeated categories or narrow the range.")
-    if method != "none":
-        labels[1] = f"{_AGGREGATES[method]} of {labels[1]}"
-        for category, values in groups.items():
-            if method == "count":
-                value = len(values)
-            elif method in ("min", "max"):
-                value = (min if method == "min" else max)(values)
-            else:
-                # Keep decimal totals precise, including mixed integers and floats.
-                value = sum(Decimal(str(v)) for v in values)
-                if method == "average":
-                    value /= len(values)
-            rows.append((category, value))
+            raise ValidationError(f"This chart fits up to {limit:,} categories. Group repeated labels or narrow the range.")
+    for category, states in groups.items():
+        rows.append((category, *(total / n if method == "average" and n else
+                                 n if method == "count" else total for total, n in states)))
     if not rows:
-        raise ValidationError("Choose a chart range with at least one data row below the headings.")
+        if day:
+            rows.append((day, *([None] * (len(columns) - 1))))
+        else:
+            raise ValidationError("Choose a chart range with at least one data row below the headings.")
     return labels, rows
 
 
 def _series(labels, rows, pie):
-    limit = 12 if pie else 40
-    if (len(labels) != 2 or not 1 <= len(rows) <= limit
-            or any(len(row) != 2 or row[0] is None or not str(row[0]).strip() for row in rows)):
-        raise ValidationError(f"Select headings, labels and one numeric column with up to {limit} rows.")
-    values = []
+    if not rows or any(len(row) != len(labels) for row in rows):
+        raise ValidationError("Select headings, labels and one or more numeric columns.")
+    values = [[] for _ in labels[1:]]
+    scale = 0
     try:
-        for _, raw in rows:
-            if type(raw) not in (float, int, Decimal):
-                raise ValueError
-            value = float(raw)
-            if not math.isfinite(value) or (raw and not value):
-                raise ValueError
-            values.append(value)
-    except (ValueError, OverflowError):
+        for row in rows:
+            for column, raw in zip(values, row[1:]):
+                if raw is None and not pie:
+                    column.append(None)
+                    continue
+                value = float(raw)
+                if not math.isfinite(value) or (raw and not value):
+                    raise ValueError
+                scale = max(scale, abs(value))
+                column.append(value)
+    except (TypeError, ValueError, OverflowError):
         raise ValidationError("Use a finite number for each chart value.") from None
-    if pie and (min(values) < 0 or max(values) == 0):
+    if not any(v is not None for column in values for v in column):
+        raise ValidationError("Choose a range containing numeric data for the chart.")
+    if pie and (min(values[0]) < 0 or max(values[0]) == 0):
         raise ValidationError("Pie and donut charts need nonnegative values with at least one positive value.")
-    # Scale before adding values or subtracting extremes to avoid overflow.
-    scale = max(map(abs, values)) or 1
-    return scale, [v / scale for v in values]
+    # A shared scale makes all selected series comparable even for signed data.
+    scale = scale or 1
+    return scale, [[v / scale if v is not None else None for v in column] for column in values]
 
 
 def _ticks(low, high, scale, count):
@@ -131,7 +159,8 @@ def draw_chart(pdf, item, labels, rows, bounds, fonts, text, rect, fmt, *,
                chart_points=None, page_size=None, item_index=None):
     style = item.get("chart", "bar")
     pt = item.get("size", 8)
-    scale, values = _series(labels, rows, style in ("pie", "donut"))
+    scale, columns = _series(labels, rows, style in ("pie", "donut"))
+    values = columns[0]
     count = len(rows)
     x, top, span, depth = bounds
     regular, bold = fonts
@@ -141,7 +170,7 @@ def draw_chart(pdf, item, labels, rows, bounds, fonts, text, rect, fmt, *,
     small = "Enlarge the chart, reduce the label size or select fewer rows."
     if span < max(125, 12 * pt) or height < pt + 4:
         raise ValidationError(small)
-    heading = labels[1] + " by " + labels[0] if "xColumn" in item else labels[1]
+    heading = (", ".join(labels[1:]) + " by " + labels[0]) if "xColumn" in item or len(columns) > 1 else labels[1]
     text(item.get("title") or heading, x, top - title_size, span, bold, title_size, color)
     bottom = top - depth
     top = bottom + height
@@ -149,28 +178,27 @@ def draw_chart(pdf, item, labels, rows, bounds, fonts, text, rect, fmt, *,
     def width(label):
         return pdf.stringWidth(label, regular, pt)
 
-    categories = [" ".join(str(row[0]).split()) for row in rows]
+    categories = [" ".join(str(row[0]).split())[:256] for row in rows]
     category_width = max(map(width, categories))
     numbers = []
-    for _, value in rows:
-        number = fmt(value)
-        numbers.append(number if width(number) <= span * .32 else f"{float(value):.3g}")
-    number_width = max(map(width, numbers))
-    low, high = min(0, min(values)), max(0, max(values))
+    if len(columns) == 1 and count <= 40:
+        for row in rows:
+            number = fmt(row[1])
+            numbers.append(number if width(number) <= span * .32 else f"{float(row[1]):.3g}")
+    number_width = max(map(width, numbers), default=0)
+    low = min(0, min(v for column in columns for v in column if v is not None))
+    high = max(0, max(v for column in columns for v in column if v is not None))
     if low == high:
         high = 1
 
-    # Express the exact PDF mark in percentages of the displayed page. Only
-    # collect the two selected columns and bound text from large workbook cells.
+    def relative(left, top, w, h):
+        page_width, page_height = page_size
+        return [round(v * 100, 5) for v in
+                (left / page_width, 1 - top / page_height, w / page_width, h / page_height)]
+
     def hit(i, box, *, wedge=None, legend=None):
         if chart_points is None:
             return
-        page_width, page_height = page_size
-
-        def relative(left, top, w, h):
-            return [round(v * 100, 5) for v in
-                    (left / page_width, 1 - top / page_height, w / page_width, h / page_height)]
-
         point = {"item": item_index, "category": categories[i][:256], "series": labels[1][:256],
                  "value": fmt(rows[i][1])[:320], "box": relative(*box)}
         if style in ("area", "trend"):
@@ -182,25 +210,6 @@ def draw_chart(pdf, item, labels, rows, bounds, fonts, text, rect, fmt, *,
             cx, cy, r, angle, sweep, hole = wedge
             point["slice"] = [*relative(cx, cy, r, r), angle, sweep, hole]
         chart_points.append(point)
-
-    if style == "bar":
-        step = height / count
-        names = min(category_width, span * .32)
-        plot = span - names - number_width - 2 * pt
-        if step < pt + 4 or plot < 4 * pt:
-            raise ValidationError(small)
-        axis = x + names + pt - low * plot / (high - low)
-        rect(axis - .35, top, .7, height, _AXIS)
-        thickness = min(step * .58, 2 * pt)
-        for i, value in enumerate(values):
-            middle = top - step * (i + .5)
-            length = value * plot / (high - low)
-            if length:
-                rect(axis + min(0, length), middle + thickness / 2, abs(length), thickness, color)
-            hit(i, (axis + min(0, length), middle + thickness / 2, max(1, abs(length)), thickness))
-            text(categories[i], x, middle - pt * .35, names, regular, pt, _INK)
-            text(numbers[i], x + span - number_width, middle - pt * .35, number_width, regular, pt, _INK, True)
-        return
 
     if style in ("pie", "donut"):
         # A tall frame has room for a larger pie above the legend.
@@ -260,70 +269,160 @@ def draw_chart(pdf, item, labels, rows, bounds, fonts, text, rect, fmt, *,
         pdf.restoreState()
         return
 
-    # Columns, lines and areas share the same axes. Keep every point when the
-    # categories are dense, spacing the captions to avoid collisions.
-    ticks = _ticks(low, high, scale, max(3, min(6, int(height / (pt * 3)))))
+    # Keep every measurement. Only captions and individually painted dots
+    # are thinned as the available space per date shrinks.
+    colors = [color] + [c for c in _PALETTE if c != color.upper()]
+    series_count = len(columns)
+    if series_count > 1:
+        per_line = min(series_count, max(1, int(span / (pt * 11))))
+        stride = span / per_line
+        for j, label in enumerate(labels[1:]):
+            lx = x + (j % per_line) * stride
+            ly = top - (j // per_line) * (pt + 6)
+            rect(lx, ly, pt, pt, colors[j])
+            text(label, lx + 1.5 * pt, ly - pt * .85, stride - 2 * pt, regular, pt, _INK)
+        top -= math.ceil(series_count / per_line) * (pt + 6) + pt
+        height = top - bottom
+    horizontal = style == "bar"
+    compact = count > 40 or series_count > 1 or any(v is None for v in columns[0])
+    ticks = _ticks(low, high, scale, max(3, min(6, int((span if horizontal else height) / (pt * 5)))))
     tick_width = max(width(label) for _, label in ticks)
-    left = x + tick_width + pt
-    plot = x + span - left
-    step = plot / count
-    slots = min(count, max(2, int(plot / (min(category_width, 5 * pt) + pt * .5))))
-    show_values = slots == count and step >= number_width + pt * .5 and height >= 9 * pt
-    floor = bottom + (3.5 if show_values else 2.2) * pt
-    rise = top - floor - pt * .6
-    if step < 5 or rise < 5 * pt or plot < 7 * pt:
+    if horizontal:
+        names = min(category_width, span * .32)
+        show_values = not compact and height / count >= pt + 4
+        left = x + names + pt
+        plot = span - names - (number_width if show_values else tick_width / 2) - 2 * pt
+        floor = bottom + (0 if show_values else 2 * pt)
+        rise = top - floor
+        step = rise / count
+        slots = min(count, max(1, int(rise / (pt + 4))))
+    else:
+        left = x + tick_width + pt
+        plot = x + span - left
+        step = plot / count
+        slots = min(count, max(2, int(plot / (min(category_width, 10 * pt) + pt))))
+        show_values = not compact and slots == count and step >= number_width + pt * .5 and height >= 9 * pt
+        floor = bottom + (3.5 if show_values else 2.2) * pt
+        rise = top - floor - pt * .6
+    if rise < 5 * pt or plot < 7 * pt:
         raise ValidationError(small)
 
-    def y_pos(value):
-        return floor + (value - low) * rise / (high - low)
+    def fraction(value):
+        return (value - low) / (high - low)
 
-    points = [(left + step * (i + .5), y_pos(v)) for i, v in enumerate(values)]
-    zero = y_pos(0)
-    if style == "area" and count > 1:
+    zero = fraction(0)
+    if compact and chart_points is not None:
+        # One hover surface per frame. Shared categories and uniform spacing
+        # give direct access to any date without a DOM element per value.
+        chart_points.append({
+            "item": item_index, "track": style, "box": relative(left, floor + rise, plot, rise),
+            "colors": colors[:series_count], "series": [label[:256] for label in labels[1:]],
+            "categories": [name[:256] for name in categories],
+            "values": [[fmt(value)[:320] if value is not None else None for value in row[1:]] for row in rows],
+            "positions": [[round(fraction(value), 6) if value is not None else None for value in column]
+                          for column in columns],
+        })
+
+    def series_paths(column, color):
+        # Batch all segments into paths. Break the line at missing readings.
+        line = pdf.beginPath()
+        fill = pdf.beginPath() if style == "area" else None
+        baseline = floor + zero * rise
+        dots = []
+        for i, value in enumerate(column):
+            if value is None:
+                continue
+            cx = left + step * (i + .5)
+            cy = floor + fraction(value) * rise
+            first = i == 0 or column[i-1] is None
+            last = i == count-1 or column[i+1] is None
+            if first:
+                line.moveTo(cx, cy)
+                if fill:
+                    fill.moveTo(cx, baseline)
+            else:
+                line.lineTo(cx, cy)
+            if fill:
+                fill.lineTo(cx, cy)
+                if last:
+                    fill.lineTo(cx, baseline)
+                    fill.close()
+            if step >= 6 or first and last:
+                dots.append((cx, cy))
+            if not compact:
+                r = min(5, step / 2)
+                hit(i, (cx - r, cy + r, 2 * r, 2 * r))
         pdf.saveState()
-        pdf.setFillColor(color)
-        pdf.setFillAlpha(.2)
-        path = pdf.beginPath()
-        path.moveTo(points[0][0], zero)
-        for cx, y in points:
-            path.lineTo(cx, y)
-        path.lineTo(points[-1][0], zero)
-        path.close()
-        pdf.drawPath(path, fill=1, stroke=0)
-        pdf.restoreState()
-    for value, label in ticks:
-        y = y_pos(value)
-        text(label, x, y - pt * .35, tick_width, regular, pt, _MUTED, True)
-        rect(left, y + .3, plot, .6, _GRID if value else _AXIS)
-    if style == "column":
-        thickness = min(step * .62, pt * 6)
-        for i, (cx, y) in enumerate(points):
-            if y != zero:
-                rect(cx - thickness / 2, max(y, zero), thickness, abs(y - zero), color)
-            hit(i, (cx - thickness / 2, max(y, zero), thickness, max(1, abs(y - zero))))
-    else:
-        pdf.saveState()
+        if fill:
+            pdf.setFillColor(color)
+            pdf.setFillAlpha(.18 if series_count == 1 else .1)
+            pdf.drawPath(fill, fill=1, stroke=0)
+            pdf.setFillAlpha(1)
         pdf.setStrokeColor(color)
-        pdf.setLineWidth(1.7)
+        pdf.setLineWidth(1.7 if step >= 5 else 1.05)
+        pdf.setLineJoin(1)
         pdf.setLineCap(1)
-        for (a, b), (c, d) in zip(points, points[1:]):
-            pdf.line(a, b, c, d)
+        pdf.drawPath(line, fill=0, stroke=1)
         pdf.setFillColor("#FFFFFF")
-        r = min(5, step / 2)
-        for i, (cx, y) in enumerate(points):
-            pdf.circle(cx, y, min(2.4, step * .22), stroke=1, fill=1)
-            hit(i, (cx - r, y + r, 2 * r, 2 * r))
+        for cx, cy in dots:
+            pdf.circle(cx, cy, max(1, min(2.4, step * .22)), stroke=1, fill=1)
         pdf.restoreState()
+
+    def series_bars(j, column, color):
+        bar_span = min(step * (.8 if series_count > 1 or count > 40 else .62), pt * series_count * (2 if horizontal else 6))
+        thick = bar_span / series_count
+        shift = j * thick - bar_span / 2
+        path = pdf.beginPath()
+        for i, value in enumerate(column):
+            if value is None:
+                continue
+            start = min(zero, fraction(value))
+            length = abs(fraction(value) - zero)
+            if horizontal:
+                bx, by = left + start * plot, top - step * (i + .5) - shift
+                bw, bh = length * plot, thick
+            else:
+                bx, by = left + step * (i + .5) + shift, floor + (start + length) * rise
+                bw, bh = thick, length * rise
+            if length:
+                path.rect(bx, by - bh, bw, bh)
+            if not compact:
+                hit(i, (bx, by, max(1, bw), max(1, bh)))
+        pdf.setFillColor(color)
+        pdf.drawPath(path, fill=1, stroke=0)
+
+    for value, label in ticks:
+        if horizontal:
+            xx = left + fraction(value) * plot
+            if not show_values:
+                text(label, xx - tick_width / 2, bottom + pt * .35, tick_width, regular, pt, _MUTED, align="center")
+            if not show_values or not value:
+                rect(xx - .3, top, .6, rise, _GRID if value else _AXIS)
+        else:
+            yy = floor + fraction(value) * rise
+            text(label, x, yy - pt * .35, tick_width, regular, pt, _MUTED, True)
+            rect(left, yy + .3, plot, .6, _GRID if value else _AXIS)
+    for j, column in enumerate(columns):
+        if style in ("trend", "area"):
+            series_paths(column, colors[j])
+        else:
+            series_bars(j, column, colors[j])
     for slot in range(slots):
         i = round(slot * (count - 1) / max(1, slots - 1))
-        room = min(width(categories[i]), plot / slots - pt * .5)
-        start = left + slot * plot / slots
-        end = left + (slot + 1) * plot / slots - pt * .5
-        pos = min(end - room, max(start, points[i][0] - room / 2))
-        if slots < count:
-            rect(points[i][0] - .3, floor - 1, .6, pt * .4, _AXIS)
-        text(categories[i], pos, floor - pt * 1.65, room, regular, pt, _MUTED)
-    if show_values:
-        for (cx, _), number in zip(points, numbers):
-            size = width(number)
-            text(number, cx - size / 2, bottom + pt * .35, size, regular, pt, _INK)
+        if horizontal:
+            middle = min(top - pt * .5, max(floor + pt * .5, top - step * (i + .5)))
+            text(categories[i], x, middle - pt * .35, names, regular, pt, _INK)
+            if show_values:
+                text(numbers[i], x + span - number_width, middle - pt * .35, number_width, regular, pt, _INK, True)
+        else:
+            cx = left + step * (i + .5)
+            room = min(width(categories[i]), plot / slots - pt * .5)
+            start = left + slot * plot / slots
+            end = left + (slot + 1) * plot / slots - pt * .5
+            pos = min(end - room, max(start, cx - room / 2))
+            if slots < count:
+                rect(cx - .3, floor - 1, .6, pt * .4, _AXIS)
+            text(categories[i], pos, floor - pt * 1.65, room, regular, pt, _MUTED)
+            if show_values:
+                size = width(numbers[i])
+                text(numbers[i], cx - size / 2, bottom + pt * .35, size, regular, pt, _INK)

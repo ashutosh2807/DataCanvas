@@ -124,7 +124,7 @@ window.BIPeriod=(()=>{
                     if(dirty()) { $("message").textContent="Report edited. Save before running the period again."; return; }
                     ready=info;
                     $("message").textContent=(info.cached?"Cached · ":"")+info.days.toLocaleString()+" days · "+
-                        info.rows.toLocaleString()+" table rows · Text and charts use the last day.";
+                        info.rows.toLocaleString()+" table rows · Daily charts cover the range. Text and other charts use the last day.";
                     $("granular").href=app.dataset.api+endpoint+info.id+"/data/";
                     $("batch").value=1;
                     controls();

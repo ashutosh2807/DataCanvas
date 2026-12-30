@@ -90,6 +90,51 @@ class PeriodTests(TestCase):
         self.assertEqual(self.member.get(path).status_code,403)
         self.post("print",{**report, "format":"preview"},True,400)
 
+    def test_period_chart_reads_all_authorized_days_across_table_batches(self):
+        fields = ["REPORT_DATE", "NAME", "DEPTS", "COST"]
+        self.payload["raw"] = [fields, ["2024-02-28", "East", 13, 20]]
+        chart = dict(kind="bar", chart="trend", sheet=0, x=0, y=0, w=950, h=400,
+                     xColumn=0, yColumn=2, extraYColumns=[3], chartAggregate="sum", periodSeries=True)
+        self.payload["page"]["print"] = {"layout": "design", "items": [
+            chart, dict(kind="table", sheet=0, x=0, y=450, w=950, h=500)]}
+        self.publish()
+        self.post("access", {"username":"reader","layers":"page","download":True,"scope":{"column":"NAME","value":"East"}})
+        def query(owner, source):
+            day = source["binds"]["p_repdt"]["value"]
+            return [fields, [day, "East", 12, 33], [day, "East", 1, int(day[-2:])], [day, "West", 12345, 9999]]
+        with patch("bi.ingest.query", side_effect=query), patch("bi.periods.WINDOW_ROWS", 2):
+            job = self.run_days()
+        self.assertEqual(periods.read(job, meta=True), 3)
+        self.assertEqual(job.rows, 6)
+        for window in (1, 3):
+            report = {"id":self.pk, "revision":1, "period":str(job.pk), "interactive":True, "window":window}
+            track, = self.post("print", report, True).json()["points"]
+            self.assertEqual(track["categories"], ["2024-02-28", "2024-02-29", "2024-03-01"])
+            self.assertEqual(track["values"], [["13", "61"], ["13", "62"], ["13", "34"]])
+
+    def test_chart_only_period_includes_all_366_days_in_preview_and_workbook(self):
+        self.inputs.update({"from": "2024-01-01", "to": "2024-12-31"})
+        chart = dict(kind="bar", chart="trend", sheet=0, x=0, y=0, w=950, h=700,
+                     xColumn=0, yColumn=2, periodSeries=True)
+        self.payload["page"]["print"] = {"layout": "design", "items": [chart]}
+        self.publish()
+        def query(owner, source):
+            day = source["binds"]["p_repdt"]["value"]
+            return [self.payload["raw"][0], [day, "East", date.fromisoformat(day).timetuple().tm_yday]]
+        with patch("bi.ingest.query", side_effect=query) as execute:
+            job = self.run_days()
+            self.assertEqual(execute.call_count, 366)
+        report = {"id":self.pk, "revision":1, "period":str(job.pk), "interactive":True}
+        track, = self.post("print", report, True).json()["points"]
+        self.assertEqual(len(track["categories"]), 366)
+        self.assertEqual(track["categories"][59], "2024-02-29")
+        self.assertEqual(track["values"][-1], ["366"])
+        response = self.member.get(reverse("bi:granular", args=[self.pk, job.pk]))
+        rows = list(load_workbook(BytesIO(b"".join(response.streaming_content))).active.values)
+        self.assertEqual(rows[0], ("REP-DATE", "DEPTS"))
+        self.assertEqual(rows[-1][0].date(), date(2024, 12, 31))
+        self.assertEqual(rows[-1][1], 366)
+
     def test_styles_shift_after_rep_date_in_download_and_preview(self):
         self.payload["page"]["print"]["sections"][0]["tableStyle"] = {
             "labels": {"2": "Departments"}, "headerBg": "#123456",

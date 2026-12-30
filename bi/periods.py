@@ -17,7 +17,7 @@ from django.utils.crypto import salted_hmac
 from organization.access import can_access
 from organization.models import Section
 
-from . import bindings, datasets, parameters, printing, reporting, workbook
+from . import bindings, charts, datasets, parameters, printing, reporting, workbook
 from .models import PeriodRun
 
 TTL = timedelta(hours=6)
@@ -99,6 +99,12 @@ def tables(layout):
     return [o for o in layout["sections"] if "manual" not in o]
 
 
+def daily_charts(layout):
+    if layout.get("layout") != "design":
+        return []
+    return [item for item in layout.get("items", []) if item["kind"] == "bar" and item.get("periodSeries")]
+
+
 def claim():
     queue = PeriodRun.objects.filter(status="queued")
     key = queue.order_by("created").values_list("pk", flat=True).first()
@@ -139,8 +145,8 @@ def _daily(job, item, grant, day):
     result = detail(deepcopy(item), grant, viewer=job.user, inputs={"parameterValues": values},
                     daily=True, printing_pdf=True)
     layout = result["page"].get("print", {})
-    if not tables(layout):
-        raise ValidationError("Add a visible workbook table to Design before running a period.")
+    if not tables(layout) and not daily_charts(layout):
+        raise ValidationError("Add a visible workbook table or enable Plot every day on a chart in Design.")
     return result, layout
 
 
@@ -210,8 +216,21 @@ def _collect(job, db, running, item, grant, renderer):
             last_check = monotonic()
         result, layout = _daily(job, item, grant, day)
         matrices = reporting.matrices(result, renderer=renderer)
-        for part, spec in enumerate(tables(layout)):
-            _, labels, rows = printing.sections(matrices, {"sections": [spec]})[0][0]
+        daily_tables = tables(layout)
+        for part, spec in enumerate(daily_tables + daily_charts(layout)):
+            batches = _batches(item, grant, job.user, result, spec)
+            chart = spec.get("kind") == "bar"
+            if chart:
+                if spec["sheet"] >= len(matrices):
+                    raise ValidationError("Select an existing worksheet for the chart.")
+                matrix = matrices[spec["sheet"]]
+                extent = printing.region(spec["range"]) if spec.get("range") else (0, 0, len(matrix), 100)
+                heading, daily = charts.chart_data(spec, matrix, extent, day=day, additional=batches)
+                labels = heading[1:]
+                records = (row[1:] for row in daily)
+            else:
+                _, labels, rows = printing.sections(matrices, {"sections": [spec]})[0][0]
+                records = chain(rows, batches)
             if not index:
                 headers.append(["REP-DATE", *labels])
                 windows.append([1, 0, 0])
@@ -219,20 +238,26 @@ def _collect(job, db, running, item, grant, renderer):
             elif labels != headers[part][1:]:
                 raise ValidationError(f"The table headings changed on {day}. Use consistent columns across days.")
             state = windows[part]
-            for row in chain(rows, _batches(item, grant, job.user, result, spec)):
-                payload = json.dumps([day, *row], ensure_ascii=False, allow_nan=False)
+            for row in records:
+                # Aggregated chart values can be Decimals.
+                payload = json.dumps([day, *row], ensure_ascii=False, allow_nan=False, default=float)
                 length = len(payload.encode())
-                if state[1] >= WINDOW_ROWS or state[1] and state[2] + length > WINDOW_BYTES:
+                if chart and state[1] >= 10000:
+                    raise ValidationError("Over 10,000 chart points. Choose a summary such as Sum to group by day.")
+                # A chart covers the entire period even when its detail table
+                # spans several preview batches.
+                if not chart and (state[1] >= WINDOW_ROWS or state[1] and state[2] + length > WINDOW_BYTES):
                     row_starts[part].append(row_starts[part][-1] + state[1])
                     state[:] = [state[0]+1, 0, 0]
                 state[1] += 1
                 state[2] += length
                 size += length
-                total += 1
+                if not chart or not daily_tables:
+                    total += 1
                 if size > MAX_BYTES:
                     raise ValidationError("The daily rows exceed 2 GiB. Choose a shorter period.")
                 db.execute("INSERT INTO records VALUES (?,?,?,?)", (part, state[0], state[1], payload))
-                if total % 1000 == 0 and not running.exists():
+                if (state[1] if chart else total) % 1000 == 0 and not running.exists():
                     return False
         if index % 5 == 0 or index == job.inputs["days"]-1 or monotonic()-last_check > 1:
             db.commit()
@@ -301,7 +326,8 @@ def _excel(job, db, config, running):
                 formats[key] = book.add_format(dict(options))
             return formats[key]
 
-        for i, spec in enumerate(tables(config["layout"])):
+        # For chart-only reports export the plotted daily metrics.
+        for i, spec in enumerate(tables(config["layout"]) or daily_charts(config["layout"])):
             style = spec.get("tableStyle", {})
             labels = table_styles.headings(config["headers"][i], style, offset=1)
             common = {k: spec[k] for k in ("size", "font") if k in spec}
@@ -461,6 +487,9 @@ def read(job, window=1, *, meta=False):
                         style[group] = local
                 # The additional day column changes relative widths.
                 spec.pop("widths", None)
+            for i, spec in enumerate(daily_charts(cfg["layout"]), start=len(tables(cfg["layout"]))):
+                rows = db.execute("SELECT payload FROM records WHERE part=? AND window=1 ORDER BY seq", (i,))
+                combined[id(spec)] = [cfg["headers"][i], *(json.loads(row[0]) for row in rows)]
             return cfg, combined
     except (OSError, sqlite3.Error):
         raise ValidationError("The period has expired. Run it again.") from None

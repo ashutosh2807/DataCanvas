@@ -1,9 +1,12 @@
 """Printed charts use the same vector artwork in PDF downloads and previews."""
 
+from datetime import date, timedelta
+
 from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
 import pypdfium2
 
+from .charts import chart_data
 from .printing import raster, render
 
 
@@ -55,7 +58,7 @@ class ChartTests(SimpleTestCase):
 
     def test_invalid_ranges_and_frames_raise_validation_errors(self):
         for rows in ([], [["A", None]], [["", 1]], [["A", True]], [["A", "12"]],
-                     [["A", float("inf")]], [["A", float("nan")]], [["A", 1]] * 41):
+                     [["A", float("inf")]], [["A", float("nan")]]):
             with self.subTest(rows=rows), self.assertRaises(ValidationError):
                 self.chart(rows)
         for rows in ([["A", -1], ["B", 3]], [["A", 0]], [["A", 1]] * 13):
@@ -64,6 +67,59 @@ class ChartTests(SimpleTestCase):
         for chart in ("bar", "column", "trend", "pie"):
             with self.subTest(chart=chart), self.assertRaises(ValidationError):
                 self.chart([["A", 1]], chart=chart, h=10)
+
+    def test_full_leap_year_uses_one_hover_track_with_all_series_and_gaps(self):
+        matrix = [["Date", "Plan", "Other", "Actual", "Cost"]]
+        for i in range(366):
+            matrix.append([(date(2024, 1, 1) + timedelta(days=i)).isoformat(), 250, "private",
+                           999 if i == 59 else i, None if i == 59 else -i])
+        for style in ("bar", "column", "area", "trend"):
+            with self.subTest(style=style):
+                item = dict(kind="bar", chart=style, sheet=0, x=0, y=0, w=900, h=650,
+                            xColumn=0, yColumn=3, extraYColumns=[1, 4])
+                layout = {"layout": "design", "items": [item]}
+                points = []
+                pdf, _ = render("Annual", [matrix], layout, chart_points=points, preview_page=1)
+                self.assertEqual(len(points), 1)
+                data = points[0]
+                self.assertEqual(data["series"], ["Actual", "Plan", "Cost"])
+                self.assertEqual(len(set(data["colors"])), 3)
+                self.assertEqual(len(data["categories"]), 366)
+                self.assertEqual(data["categories"][59], "2024-02-29")
+                self.assertEqual(data["values"][59], ["999", "250", None])
+                self.assertEqual(data["values"][-1], ["365", "250", "-365"])
+                self.assertEqual(data["positions"][0][59], 1)
+                self.assertEqual(data["positions"][2][-1], 0)
+                self.assertNotIn("private", str(data))
+                text = self.labels(pdf)
+                for label in ["Actual", "Plan", "Cost", "2024-01-01", "2024-12-31"]:
+                    self.assertIn(label, text)
+                self.assertEqual(raster(pdf, 1, False), raster(render("Annual", [matrix], layout)[0], 1, False))
+
+    def test_full_workbook_eight_series_preserve_last_day(self):
+        matrix = [["Date", *list("ABCDEFGH")], *[[str(i), *range(i, i+8)] for i in range(10000)]]
+        item = dict(kind="bar", chart="trend", sheet=0, x=0, y=0, w=900, h=700,
+                    xColumn=0, yColumn=1, extraYColumns=list(range(2, 9)))
+        points = []
+        pdf, _ = render("History", [matrix], {"layout": "design", "items": [item]},
+                        chart_points=points, preview_page=1)
+        self.assertEqual(len(points), 1)
+        self.assertEqual(len(points[0]["values"]), 10000)
+        self.assertEqual(points[0]["values"][-1][-1], "10,006")
+        self.assertTrue(pdf.startswith(b"%PDF"))
+
+    def test_multiple_series_aggregate_independently_and_validate(self):
+        matrix = [["Date", "X", "Y"], ["Mon", 10, 3], ["Tue", 30, None], ["Mon", None, 7]]
+        spec = {"xColumn": 0, "yColumn": 2, "extraYColumns": [1]}
+        for mode, expected in [("sum", [("Mon", 10, 10), ("Tue", None, 30)]),
+                               ("average", [("Mon", 5, 10), ("Tue", None, 30)]),
+                               ("count", [("Mon", 2, 1), ("Tue", 0, 1)])]:
+            _, rows = chart_data({**spec, "chartAggregate": mode}, matrix, (0, 0, 4, 3))
+            self.assertEqual(rows, expected)
+        for patch in [dict(extraYColumns=x) for x in (None, "1", [0], [2], [1, 1], [False], [3], list(range(8)))] + [
+                {"chart": "pie"}, {"chart": "donut"}, {"periodSeries": "false"}]:
+            with self.subTest(patch=patch), self.assertRaises(ValidationError):
+                chart_data({**spec, **patch}, matrix, (0, 0, 4, 3))
 
     def test_projection_skips_spacers_and_preserves_source_offsets(self):
         data = [["Extra", "Actual", "", "Budget", "Office"],
