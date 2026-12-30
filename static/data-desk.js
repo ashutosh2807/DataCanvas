@@ -233,6 +233,30 @@
         renderFolder(root, list);
     }
 
+    function updateDateSummary(query) {
+        const summary = get("dataDateSummary");
+        summary.hidden = true;
+        if (query.source_kind === "object" || query.date_mode !== "daily" || !query.start ||
+            (!query.end && !query.month_end)) return;
+        const start = Date.parse(query.start + "T00:00:00Z");
+        const end = new Date((query.end || query.start) + "T00:00:00Z");
+        if (query.month_end) end.setUTCMonth(end.getUTCMonth() + 1, 0);
+        const days = (end.getTime() - start) / 86400000 + 1;
+        if (!Number.isInteger(days) || days < 1) return;
+        const count = days.toLocaleString();
+        const parts = [days === 1 ? "1 day" : count + " days including both dates"];
+        if (query.layout === "separate") {
+            parts.push(days === 1 ? "1 file" : count + " files");
+        } else if (query.layout === "sheets") {
+            parts.push("1 workbook with a new sheet each day");
+        } else {
+            parts.push("1 consolidated file");
+        }
+        if (query.format === "xlsx") parts.push("Extra sheets added as needed");
+        summary.textContent = parts.join(" · ");
+        summary.hidden = false;
+    }
+
     function queryOptions() {
         const query = queries[selectedQuery];
         const object = query.source_kind === "object";
@@ -268,6 +292,7 @@
             query.layout = "combined";
             sheets.parentNode.value = "combined";
         }
+        updateDateSummary(query);
         const history = get("dataQueryHistory");
         history.hidden = object || !query.drive;
         if (query.drive) {
@@ -875,6 +900,7 @@
         if (key === "sql" || key === "source_kind") updateActions();
         if (["name", "format", "date_mode", "source_kind"].includes(key)) renderQueries();
         if (["format", "date_mode", "report_date_column", "source_kind", "excel_method"].includes(key)) queryOptions();
+        if (["start", "end", "layout", "month_end"].includes(key)) updateDateSummary(query);
         get("dataFileTree").hidden = true;
     });
     queryName.addEventListener("focus", () => {

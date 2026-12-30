@@ -210,7 +210,7 @@ def _files_for_job(job, paths):
 
 
 def process_job(job_id):
-    from .exporting import run_export
+    from .exporting import check_export_space, run_export
     from .importing import run_import
 
     job = TransferJob.objects.select_related("owner").get(pk=job_id)
@@ -232,9 +232,7 @@ def process_job(job_id):
             raise TransferCancelled
         last_progress = now
         if job.kind == TransferKind.EXPORT:
-            size = sum(path.stat().st_size for path in (directory / "reports").rglob("*") if path.is_file())
-            if size > MAX_OUTPUT_BYTES:
-                raise TransferError("The total export exceeds 512 MiB. Split the batch into smaller jobs.")
+            check_export_space(directory / "reports")
 
     try:
         if not can_manage(job.owner, Section.FLOW):

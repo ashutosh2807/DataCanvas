@@ -37,10 +37,12 @@ _IDENTIFIER = re.compile(r"[a-z][a-z0-9_$#]{0,127}", re.I | re.ASCII)
 _BIND = re.compile(r"(?:[a-z_][a-z0-9_$#]{0,127}|[0-9]{1,16})", re.I | re.ASCII)
 _DEVICE = re.compile(r"CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³]", re.I)
 _FORMATS = {"csv", "txt", "json", "xlsx"}
-_EXCEL_OPTIONS = {"constant_memory": True, "strings_to_formulas": False, "strings_to_urls": False}
+_EXCEL_OPTIONS = {"constant_memory": True, "strings_to_formulas": False, "strings_to_urls": False, "use_zip64": True}
 _EXCEL_ROWS = 1_048_576
 _EXCEL_COLUMNS = 16_384
 _MAX_BYTES = 512 * 1024 ** 2
+_MAX_REPORT_FILES = 1000
+_SPOOL_PREFIX = ".xlsx-spool-"
 _FETCH_SIZE = 1000
 _ORACLE_ARGUMENT_TOKENS = frozenset({"$sql", "$date", "$from_date", "$to_date", "$headers", "$delimiter", "$enclosure", "$quote"})
 _PACKAGE_STYLE = re.compile(r"TableStyle(?:Light(?:[1-9]|1[0-9]|2[01])|Medium(?:[1-9]|[12][0-9])|Dark(?:[1-9]|1[01]))")
@@ -54,10 +56,28 @@ _FILTER_RANGE = re.compile(r"(?:'(?:[^'\[\]]|'')+'|[\w.]+)!\$[A-Z]{1,3}\$\d+(?::
 
 
 @dataclass(frozen=True)
+class _DailyRuns:
+    """Re-iterable for Excel fallback, without building a bind dictionary per day up front."""
+
+    start: date
+    end: date
+    date_bind: str
+    parameters: dict
+
+    def __len__(self):
+        return (self.end - self.start).days + 1
+
+    def __iter__(self):
+        for offset in range(len(self)):
+            day = self.start + timedelta(days=offset)
+            yield day, self.parameters | {self.date_bind: day}
+
+
+@dataclass(frozen=True)
 class _Output:
     query: dict
     path: PurePosixPath
-    runs: tuple
+    runs: tuple | _DailyRuns
     start: date | None
     end: date | None
 
@@ -221,11 +241,7 @@ def _plan_runs(query, bind_names):
     if unused := expected - bind_names:
         raise ValueError("SQL does not use " + ", ".join(f":{key}" for key in sorted(unused)) + ".")
     if mode == "daily":
-        duration = (end - start).days + 1
-        if duration > 366:
-            raise ValueError("Daily mode supports up to 366 dates per report.")
-        days = (start + timedelta(days=index) for index in range(duration))
-        return tuple((day, parameters | {date_names[0]: day}) for day in days), start, end
+        return _DailyRuns(start, end, date_names[0], parameters), start, end
     if mode != "none":
         parameters.update(zip(date_names, (start, end)))
     return ((start if mode == "single" else None, parameters),), start, end
@@ -346,14 +362,16 @@ def _build_plan(config):
             query, bind_names = _normalize_query(query)
             runs, start, end = _plan_runs(query, bind_names)
             total += len(runs)
-            if total > 1000:
-                raise ValueError("An export batch can run at most 1,000 queries across all dates.")
+            # Only individual output files need entries in the preview and job manifest.
+            separate = query.get("date_mode") == "daily" and query["layout"] == "separate"
+            if len(outputs) + (len(runs) if separate else 1) > _MAX_REPORT_FILES:
+                raise ValueError("A batch can create up to 1,000 report files. Choose One consolidated file or split the batch.")
             folder = PurePosixPath()
             for component in _folder(query.get("folder", "")):
                 canonical = folder / component
                 folder = directories.setdefault(canonical.as_posix().casefold(), canonical)
             extension = query["extension"]
-            if query.get("date_mode") == "daily" and query["layout"] == "separate":
+            if separate:
                 outputs.extend(_Output(query, folder / f"{name}_{day}.{extension}", ((day, binds),), day, day) for day, binds in runs)
             else:
                 stamped = name if start is None else f"{name}_{start}" if start == end else f"{name}_{start}_to_{end}"
@@ -533,6 +551,23 @@ class _ExcelWriterError(ValueError):
     """Failure that can use the configured Oracle Excel fallback."""
 
 
+def check_export_space(directory):
+    """Account for downloaded bytes separately from uncompressed worksheet XML."""
+    output_bytes = scratch_bytes = 0
+    for path in directory.rglob("*"):
+        if not path.is_file():
+            continue
+        if path.parent.name.startswith(_SPOOL_PREFIX) and not path.suffix:
+            scratch_bytes += path.stat().st_size
+        else:
+            output_bytes += path.stat().st_size
+    if output_bytes > _MAX_BYTES:
+        raise ValueError("The total export exceeds 512 MiB. Split the batch into smaller jobs.")
+    # Packaging needs space for a second copy of the XML on the same disk.
+    if scratch_bytes and shutil.disk_usage(directory).free < scratch_bytes:
+        raise ValueError("Insufficient temporary disk space to finish the Excel workbook.")
+
+
 @contextmanager
 def _workbook(target):
     try:
@@ -541,8 +576,9 @@ def _workbook(target):
     except ImportError:
         raise _ExcelWriterError("Install XlsxWriter in the export worker to produce Excel workbooks.") from None
     try:
-        with xlsxwriter.Workbook(target, _EXCEL_OPTIONS | {"tmpdir": str(target.parent)}) as workbook:
-            yield workbook
+        with tempfile.TemporaryDirectory(prefix=_SPOOL_PREFIX, dir=target.parent) as spool:
+            with xlsxwriter.Workbook(target, _EXCEL_OPTIONS | {"tmpdir": spool}) as workbook:
+                yield workbook
     except XlsxWriterException:
         raise _ExcelWriterError("The local Excel writer could not produce this workbook.") from None
 
@@ -568,52 +604,74 @@ def _write_workbook(target, output, rowsets):
     date_pattern = package_options.get("p_date_format", "yyyy-mm-dd")
     datetime_pattern = date_pattern if "h" in date_pattern.lower() else date_pattern + " hh:mm:ss"
     auto_filter = package_options.get("p_auto_filter") == "TRUE" and query["headers"]
-    previous = None
-    row_index = 0
     with _workbook(target) as workbook:
         date_formats = {
             kind: workbook.add_format({"num_format": pattern})
             for kind, pattern in ((date, date_pattern), (datetime, datetime_pattern), (time, "hh:mm:ss"))
         }
         used_titles = set()
+        next_suffix = {}
         sheet = None
-        if not output.runs:
-            workbook.add_worksheet("Report")
+        previous = None
+        row_index = 0
+
+        def finish_sheet():
+            if sheet is None:
+                return
+            if auto_filter and previous and row_index > 1:
+                sheet.autofilter(0, 0, row_index - 1, len(previous) - 1)
+            # XlsxWriter reopens constant-memory spools when packaging the XLSX.
+            # Release finished handles now, especially for one sheet per date.
+            if hasattr(sheet, "_opt_close"):
+                sheet._opt_close()
+
+        def start_sheet(base):
+            nonlocal sheet, row_index
+            title = base
+            counter = next_suffix.get(base.casefold(), 2)
+            while title.casefold() in used_titles or title.casefold() == "history":
+                suffix = f"_{counter}"
+                title = base[:31 - len(suffix)] + suffix
+                counter += 1
+            next_suffix[base.casefold()] = counter
+            used_titles.add(title.casefold())
+            sheet = workbook.add_worksheet(title)
+            row_index = 0
+
+        def append(values):
+            nonlocal row_index
+            if len(values) > _EXCEL_COLUMNS:
+                raise _ExcelWriterError("The output exceeds Excel's column limit. Select fewer columns or use CSV.")
+            for column, value in enumerate(values):
+                normalized = _excel_cell(value)
+                result = sheet.write(row_index, column, normalized, date_formats.get(type(normalized)))
+                if result == -2:
+                    raise _ExcelWriterError("A value exceeds Excel's cell length. Export to CSV to keep the complete value.")
+                if result == -1:
+                    raise _ExcelWriterError("A cell is outside Excel's worksheet limits.")
+            row_index += 1
+
         for title, headers, batches in rowsets:
             if sheet is None or title:
-                if auto_filter and previous and row_index > 1:
-                    sheet.autofilter(0, 0, row_index - 1, len(previous) - 1)
-                base = re.sub(r"[\[\]:*?/\\\x00-\x1f]", "_", title or "Report").strip("'")[:31] or "Report"
-                title = base
-                counter = 2
-                while title.casefold() in used_titles or title.casefold() == "history":
-                    suffix = f"_{counter}"
-                    title = base[:31 - len(suffix)] + suffix
-                    counter += 1
-                used_titles.add(title.casefold())
-                sheet = workbook.add_worksheet(title)
-                row_index = 0
+                finish_sheet()
+                base = re.sub(r"[\[\]:*?/\\\x00-\x1f]", "_", title or "Report").strip("'")[:31].rstrip("'") or "Report"
+                start_sheet(base)
                 previous = None
-
-            def append(values):
-                nonlocal row_index
-                if row_index >= _EXCEL_ROWS or len(values) > _EXCEL_COLUMNS:
-                    raise _ExcelWriterError("The output exceeds Excel's worksheet limits. Split the report or use CSV.")
-                for column, value in enumerate(values):
-                    normalized = _excel_cell(value)
-                    if sheet.write(row_index, column, normalized, date_formats.get(type(normalized))) == -2:
-                        raise _ExcelWriterError("A value exceeds Excel's cell length. Export to CSV to keep the complete value.")
-                row_index += 1
-
             if headers is not None:
                 if previous is None and query["headers"]:
                     append(headers)
                 previous = _new_headers(previous, headers)
             for batch in batches:
                 for row in batch:
+                    # Test only when a row arrives. An exact fit, even with empty
+                    # dates afterwards, must not create an extra worksheet.
+                    if row_index >= _EXCEL_ROWS:
+                        finish_sheet()
+                        start_sheet(base)
+                        if previous is not None and query["headers"]:
+                            append(previous)
                     append(row)
-        if auto_filter and previous and row_index > 1:
-            sheet.autofilter(0, 0, row_index - 1, len(previous) - 1)
+        finish_sheet()
 
 
 def _write_local_excel(session, output, target, tick):
@@ -956,7 +1014,7 @@ def _write_oracle_excel(session, output, target, tick):
     def report_rowsets():
         if use_range:
             tick(0, None)
-            _, first_binds = output.runs[0]
+            _, first_binds = next(iter(output.runs))
             binds = dict(first_binds)
             binds.pop(_bind_name(query.get("date_bind", "p_repdt")))
             payload = _wrapper(session, function, wrapper_output, None, binds, arguments)

@@ -1,7 +1,7 @@
 import io
 import json
 from contextlib import nullcontext
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from importlib.util import find_spec
 from pathlib import Path
@@ -10,10 +10,131 @@ from unittest import TestCase, skipUnless
 from unittest.mock import MagicMock, patch
 from zipfile import ZipFile
 
-from data_desk.exporting import plan_export, report_bind_names, run_export
+from data_desk.exporting import check_export_space, plan_export, report_bind_names, run_export
 
 
 class ReportExportTests(TestCase):
+    def test_excel_scratch_space_is_not_charged_to_the_output_quota(self):
+        with TemporaryDirectory() as scratch, patch("data_desk.exporting._MAX_BYTES", 100):
+            root = Path(scratch)
+            spool = root / ".xlsx-spool-test"
+            spool.mkdir()
+            (spool / "tmp123").write_bytes(b"x" * 200)
+            report = root / "report.xlsx"
+            report.write_bytes(b"x" * 90)
+            check_export_space(root)
+            with patch("data_desk.exporting.shutil.disk_usage") as usage:
+                usage.return_value.free = 100
+                with self.assertRaisesRegex(ValueError, "temporary disk space"):
+                    check_export_space(root)
+            (root / "reports.zip").write_bytes(b"x" * 11)
+            with self.assertRaisesRegex(ValueError, "total export"):
+                check_export_space(root)
+
+    def test_daily_reports_can_span_multiple_years_and_leap_days(self):
+        start, end = date(2020, 1, 1), date(2024, 12, 31)
+        days = (end - start).days + 1
+        query = {"name": "daily", "sql": "select :as_of, :region from dual", "date_mode": "daily",
+                 "date_bind": "as_of", "binds": {"region": 7}, "layout": "combined",
+                 "start": start.isoformat(), "end": end.isoformat()}
+        session = MagicMock()
+        cursor = session.connection.cursor.return_value.__enter__.return_value
+        cursor.description = [("REPORT_DATE",), ("REGION",)]
+        cursor.fetchmany.return_value = []
+        progress = MagicMock()
+        with TemporaryDirectory() as scratch:
+            report, = run_export(session, {"queries": [query]}, Path(scratch), progress)
+            self.assertEqual(report.name, "daily_2020-01-01_to_2024-12-31.csv")
+            self.assertEqual(progress.call_args.args[:2], (days, days))
+        self.assertEqual([call.args[1] for call in cursor.execute.call_args_list[1:]],
+                         [{"as_of": start + timedelta(days=i), "region": 7} for i in range(days)])
+        self.assertEqual(len(plan_export({"queries": [query | {"layout": "sheets", "format": "xlsx"}]})), 1)
+        with self.assertRaisesRegex(ValueError, "report files"):
+            plan_export({"queries": [query | {"layout": "separate"}]})
+
+    @skipUnless(find_spec("xlsxwriter") and find_spec("openpyxl"), "Requires Excel export dependencies")
+    def test_excel_continues_across_fetches_and_dates_without_repeating_data(self):
+        from openpyxl import load_workbook
+
+        session = MagicMock()
+        cursor = session.connection.cursor.return_value.__enter__.return_value
+        cursor.description = [("ID",), ("ID",)]
+        cursor.fetchmany.side_effect = [
+            [(1, "a")], [(2, "b"), (3, "c"), (4, "d")], [],
+            [(5, "e"), (6, "=1+1")], [], [],
+        ]
+        query = {"name": "totals", "sql": "select :p_repdt from dual", "format": "xlsx",
+                 "layout": "combined", "include_report_date": True, "date_mode": "daily",
+                 "start": "2024-02-28", "end": "2024-03-01"}
+        header = ("report_date", "ID", "ID_1")
+        first, second = datetime(2024, 2, 28), datetime(2024, 2, 29)
+        with TemporaryDirectory() as scratch, patch("data_desk.exporting._EXCEL_ROWS", 3):
+            file, = run_export(session, {"queries": [query]}, Path(scratch), MagicMock())
+            book = load_workbook(file, read_only=True)
+            try:
+                self.assertEqual(book.sheetnames, ["Report", "Report_2", "Report_3"])
+                self.assertEqual([list(s.values) for s in book], [
+                    [header, (first, 1, "a"), (first, 2, "b")],
+                    [header, (first, 3, "c"), (first, 4, "d")],
+                    [header, (second, 5, "e"), (second, 6, "=1+1")],
+                ])
+                self.assertEqual(book["Report_3"]["C3"].data_type, "s")
+            finally:
+                book.close()
+        self.assertEqual(cursor.execute.call_count, 4)  # Read-only transaction plus three dates.
+        cursor.callfunc.assert_not_called()
+
+    @skipUnless(find_spec("xlsxwriter") and find_spec("openpyxl"), "Requires Excel export dependencies")
+    def test_headerless_daily_sheets_keep_their_date_and_use_every_row(self):
+        from openpyxl import load_workbook
+
+        session = MagicMock()
+        cursor = session.connection.cursor.return_value.__enter__.return_value
+        cursor.description = [("VALUE",)]
+        cursor.fetchmany.side_effect = [[(1,), (2,), (3,)], [], [(4,), (5,)], []]
+        query = {"format": "xlsx", "layout": "sheets", "headers": False, "sql": "select :p_repdt from dual",
+                 "date_mode": "daily", "start": "2026-01-01", "end": "2026-01-02"}
+        with TemporaryDirectory() as scratch, patch("data_desk.exporting._EXCEL_ROWS", 2):
+            file, = run_export(session, {"queries": [query]}, Path(scratch), MagicMock())
+            book = load_workbook(file, read_only=True)
+            try:
+                self.assertEqual(book.sheetnames, ["2026-01-01", "2026-01-01_2", "2026-01-02"])
+                self.assertEqual([list(s.values) for s in book], [[(1,), (2,)], [(3,)], [(4,), (5,)]])
+            finally:
+                book.close()
+
+    @skipUnless(find_spec("xlsxwriter") and find_spec("openpyxl"), "Requires Excel export dependencies")
+    def test_rebuilt_package_workbook_continues_with_autofilters_and_unique_titles(self):
+        from openpyxl import load_workbook
+        from xlsxwriter import Workbook
+
+        title = "T" * 31
+        payload = io.BytesIO()
+        with Workbook(payload) as workbook:
+            sheet = workbook.add_worksheet(title)
+            for i, value in enumerate(["VALUE", 1, 2, 3]):
+                sheet.write(i, 0, value)
+        session = MagicMock()
+        cursor = session.connection.cursor.return_value.__enter__.return_value
+        session._result.side_effect = lambda value: value
+        cursor.callfunc.return_value = payload.getvalue()
+        query = {"sql": "select :p_repdt from dual", "format": "xlsx", "excel_method": "package",
+                 "date_mode": "single", "start": "2026-01-02", "excel_auto_filter": True}
+        with (
+            TemporaryDirectory() as scratch,
+            patch.dict("os.environ", {"ORACLE_EXCEL_PACKAGE": "APP.PKG_EXCEL"}),
+            patch("data_desk.exporting._EXCEL_ROWS", 3),
+            patch("data_desk.exporting._can_keep_package_workbook", return_value=False),
+        ):
+            file, = run_export(session, {"queries": [query]}, Path(scratch), MagicMock())
+            book = load_workbook(file)
+            try:
+                self.assertEqual(book.sheetnames, [title, title[:29] + "_2"])
+                self.assertEqual([s.auto_filter.ref for s in book], ["A1:A3", "A1:A2"])
+                self.assertEqual([list(s.values) for s in book], [[("VALUE",), (1,), (2,)], [("VALUE",), (3,)]])
+            finally:
+                book.close()
+
     def test_hiding_all_columns_refuses_to_publish_an_empty_report(self):
         session = MagicMock()
         session.operation.side_effect = lambda *args: nullcontext()

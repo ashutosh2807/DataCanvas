@@ -99,9 +99,16 @@ test("Data Desk plans a batch, restores a saved workflow, and cancels a queued e
     await page.getByLabel("Output folder", { exact: true }).fill("daily/accounts");
     await page.getByLabel("Oracle SQL", { exact: true }).fill(sql);
     await page.getByLabel("Date mode", { exact: true }).selectOption("daily");
+    await page.getByLabel("From date", { exact: true }).fill("2020-01-01");
+    await page.getByLabel("To date", { exact: true }).fill("2024-12-31");
+    const summary = page.locator("#dataDateSummary");
+    assert.match(await summary.innerText(), /1\D?827 days.*1 consolidated file.*Extra sheets/);
+    await page.getByRole("button", { name: "Preview file tree", exact: true }).click();
+    await page.getByText(`${query}_2020-01-01_to_2024-12-31.xlsx`, { exact: true }).waitFor();
     await page.getByLabel("From date", { exact: true }).fill("2026-11-02");
     await page.getByLabel("To date", { exact: true }).fill("2026-11-03");
     await page.getByLabel("Report files", { exact: true }).selectOption("separate");
+    assert.match(await summary.innerText(), /2 days.*2 files/);
     await page.getByRole("button", { name: "Save SQL to Drive", exact: true }).click();
     await page.getByRole("button", { name: "Save here", exact: true }).click();
     await page.locator("#driveDocumentDialog").waitFor({ state: "hidden" });

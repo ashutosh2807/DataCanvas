@@ -118,6 +118,7 @@
                                     <small id="dataReportDateHelp" hidden></small>
                                 </label>
                                 <label class="data-check" data-date-field="month_end"><input data-query="month_end" type="checkbox">Extend end date to month end</label>
+                                <small id="dataDateSummary" aria-live="polite" hidden></small>
                             </div>
                             <section class="data-bind-editor" aria-labelledby="dataBindsTitle">
                                 <h3 id="dataBindsTitle">Bind variables</h3>
@@ -143,6 +144,7 @@
                             <div class="data-desk-grid">
                                 <label>Output format<select data-query="format" aria-label="Output format"><option value="xlsx">Excel</option><option value="csv">CSV</option><option value="txt">TXT</option><option value="json">JSON</option></select></label>
                                 <label class="data-check"><input data-query="headers" type="checkbox">Include headings</label>
+                                <small data-export-field="excel">Large Excel tables continue on another sheet after 1,048,576 rows. If enabled, headings repeat and count as the first row of each sheet.</small>
                                 <label data-export-field="delimited">Delimiter<input data-query="delimiter" placeholder="Comma for CSV, tab for TXT" maxlength="2"></label>
                                 <label data-export-field="delimited">Enclosure<select data-query="enclosure" aria-label="Enclosure"><option value="minimal">When needed</option><option value="all">All fields</option><option value="none">No enclosing quotes</option></select></label>
                                 <label data-export-field="delimited">Custom extension<input data-query="extension" placeholder=".dat" maxlength="12"></label>
@@ -231,5 +233,5 @@
 </section>
 {% include "drive_picker.html" %}
 <script src="{% static 'sql-line-numbers.js' %}?v=3" defer></script>
-<script src="{% static 'data-desk.js' %}?v=10" defer></script>
+<script src="{% static 'data-desk.js' %}?v=11" defer></script>
 {% endblock %}

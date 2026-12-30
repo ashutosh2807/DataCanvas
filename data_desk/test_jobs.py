@@ -69,6 +69,17 @@ class DataDeskJobTests(TestCase):
         self.assertEqual(response.json()["status"], "cancelled")
         self.assertIsNone(claim_next())
 
+    def test_multi_year_export_can_be_planned_saved_and_queued(self):
+        query = {"name": "daily", "sql": "select :p_repdt as dt from dual", "format": "xlsx",
+                 "date_mode": "daily", "layout": "combined", "start": "2020-01-01", "end": "2024-12-31"}
+        request = {"name": "Five years", "kind": "export", "profile": "testing", "config": {"queries": [query]}}
+        for endpoint, status in (("plan", 200), ("workflows", 201), ("jobs", 201)):
+            with self.subTest(endpoint=endpoint):
+                response = self.client.post(reverse("data_desk:" + endpoint), request, content_type="application/json")
+                self.assertEqual(response.status_code, status, response.content)
+                if endpoint == "plan":
+                    self.assertEqual(response.json()["files"], ["daily_2020-01-01_to_2024-12-31.xlsx"])
+
     def test_job_deletion_is_owner_scoped_and_removes_only_its_artifacts_after_commit(self):
         from data_desk.jobs import job_directory
         from data_desk.models import JobStatus, TransferJob
