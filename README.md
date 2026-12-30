@@ -1,8 +1,33 @@
-# QueryCanvas
+<h1 align="center">
+  <img src="docs/walkthrough/querycanvas.svg" width="100%" alt="QueryCanvas — Trace a report back to its SQL">
+</h1>
 
-**Where did this number come from?** QueryCanvas is a web app for mapping SQL, tracing data through Oracle procedures and turning workbook calculations into reports.
+<p align="center">
+  <a href="#run-the-application"><strong>Run locally</strong></a> &nbsp; · &nbsp;
+  <a href="#interactive-walkthrough"><strong>Take the tour</strong></a> &nbsp; · &nbsp;
+  <a href="#compare-a-full-year"><strong>Try a chart</strong></a> &nbsp; · &nbsp;
+  <a href="BI_REPORTS.md"><strong>BI guide</strong></a> &nbsp; · &nbsp;
+  <a href="#reference"><strong>Reference</strong></a>
+</p>
 
-[Run locally](#run-the-application) · [Take the tour](#interactive-walkthrough) · [Sample PDF](docs/examples/branch-report.pdf) · [Reference](#reference)
+**QueryCanvas is a self-hosted workspace for Oracle SQL and PL/SQL.** Trace a number back to its source columns, schedule the ETL jobs that populate your tables and build interactive BI reports.
+
+| [SQL map](#trace-the-sql) | [Lineage](#find-the-source) | [BI charts](#compare-a-full-year) |
+| :--- | :--- | :--- |
+| [![SQL map of two tables joining to produce five result columns](docs/walkthrough/query-map-dark.png)](docs/walkthrough/query-map-dark.png) | [![Procedure Workbench tracing the tables that feed DAILY_REPORT](docs/walkthrough/table-lineage.png)](docs/walkthrough/table-lineage.png) | [![Daily revenue, target and cost with February 29 highlighted](bi-samples/chart-year-preview.png)](bi-samples/chart-year-preview.png) |
+| Follow a column | Find the writer | Compare dates |
+
+> **Try it without Oracle.** View the [sample PDF](docs/examples/branch-report.pdf) or download the [Excel workbook](docs/examples/branch-formulas.xlsx). After [local setup](#run-the-application), you can analyze the sample SQL and PL/SQL and edit the example reports using fictional data.
+
+## Interactive walkthrough
+
+**Why did Delhi miss its target when the team finished ahead?** On 21 December, Delhi settled **4,465** against a target of **4,500**. The five branches together finished **560 above target**. Follow the calculation from the query to the printed page.
+
+**[1 · Map the SQL](#trace-the-sql)** → **[2 · Find the writer](#find-the-source)** → **[3 · Check the report](#build-a-daily-report)** → **[4 · Compare dates](#compare-a-full-year)** → **[5 · Automate the work](#manage-daily-work)**
+
+Expand the steps below for screenshots, sample files and answers. To follow along in the app, sign in with your local superuser account.
+
+### Trace the SQL
 
 <a href="docs/walkthrough/query-map.png">
   <picture>
@@ -10,16 +35,6 @@
     <img src="docs/walkthrough/query-map.png" alt="QueryCanvas maps two source tables, their inner join and a calculation to five result columns. Open the full-size map.">
   </picture>
 </a>
-
-## Interactive walkthrough
-
-Delhi settled **4,465** against a target of **4,500**. Why does the [daily report](#build-a-daily-report) flag it for review? Follow the number from the query above to the printed page.
-
-**[1 · SQL map](#trace-the-sql)** → **[2 · Procedures](#find-the-source)** → **[3 · BI report](#build-a-daily-report)** → **[4 · Daily work](#manage-daily-work)**
-
-Expand each step for screenshots and answers. To follow along, [run QueryCanvas](#run-the-application) and sign in as a local superuser. The first three examples use fictional data and work without Oracle.
-
-### Trace the SQL
 
 Read the [map](docs/walkthrough/query-map.png) from left to right. The two tables join on `branch_id`. **Compute** calculates the difference. **Project** lists the five columns the query returns.
 
@@ -140,6 +155,28 @@ Choose **Reset** to return to the saved date. For all 31 days, start the [worker
 
 [Open the finished PDF](docs/examples/branch-report.pdf) · [Try the Excel formulas](docs/examples/branch-formulas.xlsx) · [Learn about sharing and revisions](BI_REPORTS.md#share-and-revise)
 
+### Compare a full year
+
+A single day tells you whether a branch missed its target. A line chart shows whether the gap is unusual. This separate example uses **366 days of fictional revenue, target and cost data**.
+
+[![Three series on the same date axis with the leap-day spike highlighted in Preview.](bi-samples/chart-year-preview.png)](bi-samples/chart-year-preview.png)
+
+<details>
+<summary><strong>Try it · Recreate the chart and inspect the February spike</strong></summary>
+
+1. Open [daily-performance.tsv](docs/examples/daily-performance.tsv), choose **Raw** and copy the text, including the headings.
+2. In **Applications → Business Intelligence**, choose **Open regional example** for an unsaved draft. In **Workbook**, select **A1** and paste. The four columns should occupy `A1:D367`.
+3. In **Design**, remove the example table from the page and select **Chart → Line**. Enter `A1:D367` as the range. Set **X axis** to **REPORT_DATE** and **Y axis** to **Revenue**.
+4. Choose **Add series** twice for **Target** and **Cost**. In **Preview**, hover over the spike or focus the chart and use the arrow keys.
+
+[![Chart setup with REPORT_DATE on X and three color-coded value columns.](bi-samples/chart-year-design.png)](bi-samples/chart-year-design.png)
+
+On **29 February 2024**, revenue reached **949**, against a target of **502** and a cost of **332**. Press <kbd>Home</kbd> or <kbd>End</kbd> to jump to the first or last date.
+
+</details>
+
+If your Oracle query returns one day at a time, enable **Plot every day in Date range** and save the report. Choose **Preview → Date range → Full year → Run period**. The [worker](#oracle-flow-manager) runs the query for each day. [Compare series and group repeated dates](BI_REPORTS.md#compare-a-year-of-daily-figures).
+
 ### Manage daily work
 
 <details>
@@ -187,30 +224,83 @@ The screenshot shows the setup. To run an export, use a configured Oracle connec
 
 ## Run the application
 
-For a new local installation, use Python 3.12 or later and Node.js. Copy `.env.example` to `.env` if you do not have a configuration. Generate a private `SECRET_KEY` with `python -c "import secrets; print(secrets.token_urlsafe(48))"` and set `DEBUG=true` only for local development. Keep the same key for the web and worker processes. Keep local account files, real SQL and recovery data out of Git.
+Use **Python 3.12+** and **Node.js 20+**. The commands below use PowerShell. Keep your database, `.env`, real SQL and recovery files private.
+
+**1. Install the web app and worker dependencies**
 
 ```powershell
+git clone https://github.com/ashutosh2807/Query-Canvas-Oracle-SQL-Explainer.git
+Set-Location Query-Canvas-Oracle-SQL-Explainer
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt -r requirements-etl.txt
-python manage.py migrate
-python manage.py createsuperuser
-python manage.py runserver
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-etl.txt
 ```
 
-Open the local address printed by Django. The development address and port default to `HOST` and `PORT` in `.env`, or `127.0.0.1:8000` when those variables are absent.
+**2. Configure a new workspace**
 
-The application uses Django's built-in authentication, sessions, messages, CSRF protection, password hashing, SQLite database, administrative site, WSGI entry point, and ASGI entry point. Existing accounts from the former JSON account store can be imported after database migrations with `python manage.py import_legacy_users`. The import command leaves existing Django users unchanged and verifies legacy password hashes through Django's password hasher. On a successful sign-in Django upgrades a legacy hash to its current password hasher.
-
-The former custom asyncio server and its request framework are kept in `legacy_asyncio` as a reference archive. QueryCanvas no longer imports or starts them.
-
-For an offline install, packages are in `django_offline_packages`. The bundled Django wheel is 5.2.11 (the online requirements currently pin 5.2.19):
+The following command creates `.env` from [.env.example](.env.example) with a random local secret. It leaves an existing configuration untouched.
 
 ```powershell
-python -m pip install --no-index --find-links django_offline_packages Django==5.2.11 python-dotenv==1.0.1 sqlglot==29.0.1
+@'
+from pathlib import Path
+import secrets
+
+if not Path(".env").exists():
+    template = Path(".env.example").read_text(encoding="utf-8")
+    config = template.replace("replace-this-with-a-long-random-secret", secrets.token_hex(48))
+    Path(".env").write_text(config, encoding="utf-8")
+'@ | .\.venv\Scripts\python.exe -
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py createsuperuser
 ```
 
-For PDF previews on an offline installation, also obtain the Pillow and pypdfium2 wheels from `requirements.txt` for the destination operating system and Python version.
+**3. Start the web app**
+
+```powershell
+.\.venv\Scripts\python.exe manage.py runserver
+```
+
+With the example configuration, open [127.0.0.1:8220](http://127.0.0.1:8220/) and sign in. If you changed `HOST` or `PORT`, follow the address Django prints. Keep `DEBUG=True` for local development only.
+
+**4. Start the background worker in a second terminal**
+
+From the same project directory, run the worker for Oracle connection checks, scheduled workflows, Data Desk transfers, BI datasets and date range runs.
+
+```powershell
+.\.venv\Scripts\python.exe manage.py run_etl_worker
+```
+
+Both processes must use the same database and keys. To connect Oracle, open **Settings → Oracle connections**, save a profile and wait for **Live**. [Configure profiles and workflow permissions](#oracle-flow-manager).
+
+<details>
+<summary><strong>Linux and macOS</strong></summary>
+
+Use `python3 -m venv .venv` and replace `.\.venv\Scripts\python.exe` with `.venv/bin/python` in the commands above. For a new configuration, copy `.env.example` to `.env` and replace the placeholder `SECRET_KEY` with the output of `.venv/bin/python -c "import secrets; print(secrets.token_hex(48))"`. Preserve an existing `.env`.
+
+</details>
+
+<details>
+<summary><strong>Install without internet access</strong></summary>
+
+The bundled `django_offline_packages` directory contains older wheels and only part of the current dependencies. On a connected machine with the same operating system, architecture and Python version as the target, download the required wheels.
+
+```powershell
+python -m pip download --only-binary=:all: --dest wheelhouse -r requirements.txt -r requirements-etl.txt
+```
+
+Transfer the project, `wheelhouse`, Python and Node.js to the offline machine. Create the virtual environment, run the following command in place of the online install, then continue with step 2.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install --no-index --find-links wheelhouse -r requirements.txt -r requirements-etl.txt
+```
+
+</details>
+
+<details>
+<summary><strong>Migrate legacy accounts</strong></summary>
+
+After the database migrations, run `python manage.py import_legacy_users` in the activated virtual environment. The importer leaves existing Django users unchanged. Django upgrades legacy password hashes on successful sign-in. The former server in `legacy_asyncio` remains available for reference.
+
+</details>
 
 ## SQL analysis
 
@@ -315,7 +405,7 @@ The landing page, sign-in, registration and public previews use `templates/publi
 
 ## Application sections and Drive
 
-Open **Workbench** for SQL analysis and **Designer** for diagrams. Both can open a local file or choose a compatible file from an accessible folder in Drive. Signed-in users can save their work to Drive and still open older browser saves. The **Applications** menu opens Flow Manager and the Business Intelligence workspace.
+Open **Workbench** for SQL analysis and **Designer** for diagrams. Both can open a local file or choose a compatible file from an accessible folder in Drive. Signed-in users can save their work to Drive and still open older browser saves. The **Applications** menu shows Procedure Workbench, Flow Manager, Data Desk and Business Intelligence according to your access.
 
 ### BI reports
 
@@ -436,7 +526,7 @@ An unresolved file causes a nonzero exit status. If two existing copies differ, 
 
 ## Verify the application
 
-Run the Django suites for BI Reports, QueryCanvas, access management, Drive, Flow Manager and Data Desk from the project folder.
+Activate the project environment with `.\.venv\Scripts\Activate.ps1` or `source .venv/bin/activate`. Run the Django suites for BI Reports, QueryCanvas, access management, Drive, Flow Manager and Data Desk from the project folder.
 
 ```powershell
 python manage.py test bi sql_tests organization drive etl data_desk --noinput
@@ -446,24 +536,27 @@ See [BI browser verification](BI_REPORTS.md#browser-verification) for the design
 
 ### Phase 1 checks
 
-Run the Django and layout tests from the project folder:
+Run the Django and layout tests from the project folder.
 
 ```powershell
 python manage.py test sql_tests organization drive
 node --test sql_tests/er_layout.test.cjs sql_tests/layout_dividers.test.cjs sql_tests/board_storage.test.cjs
 ```
 
-For the browser checks, leave Django running locally and use Node.js 20+ and Chrome. Install the browser driver into a temporary directory:
+For the browser checks, leave Django running locally and use Node.js 20+ and Chrome. Install the browser driver into a temporary directory.
 
 ```powershell
 $browserDeps = Join-Path $env:TEMP 'querycanvas-browser-deps'
 npm.cmd install --prefix $browserDeps playwright-core@1.51.1
 $env:QUERYCANVAS_PLAYWRIGHT_MODULE = Join-Path $browserDeps 'node_modules\playwright-core'
-$env:QUERYCANVAS_URL = 'http://127.0.0.1:8000'
+$env:QUERYCANVAS_URL = 'http://127.0.0.1:8220'
 node --test --test-concurrency=1 sql_tests/browser_phase1.test.cjs sql_tests/browser_canvas_stress.test.cjs
 ```
 
 Adjust `QUERYCANVAS_URL` to the port printed by Django. The browser checks use temporary browser profiles and test SQL.
 
 Run `node --test --test-concurrency=1 sql_tests/browser_drive_editors.test.cjs sql_tests/browser_drive_directory.test.cjs sql_tests/browser_drive_folder_upload.test.cjs` against an isolated local test server with a configured antivirus scanner. The tests register accounts and write test files. Use a separate SQLite database and Drive directory, and run migrations before starting that server. Set `QUERYCANVAS_TEST_SCANNER=1` to include clean uploads, folder uploads, and uploaded-file previews.
-"# Query-Canvas-Oracle-SQL-Explainer" 
+
+---
+
+[Back to the tour](#interactive-walkthrough) · [Local setup](#run-the-application) · [BI guide](BI_REPORTS.md) · [Reference](#reference)
