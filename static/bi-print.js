@@ -46,6 +46,7 @@
     const designer = window.BIReportDesigner;
     let timer, automatic;
     function updateDesign(options, navigate=false, immediate=false) {
+        BICharts.clear();
         if(!navigate) automatic=null;
         settings=options;
         if(!navigate) change(settings);
@@ -254,6 +255,7 @@
     sizeObserver.observe($("stage"));
     sizeObserver.observe($("preview"));
     function mode(charts) {
+        BICharts.hide();
         if (charts) designer.close();
         $("print").hidden=charts;
         chart.hidden=!charts;
@@ -265,6 +267,7 @@
     }
     $("charts").onclick=()=>mode(chart.hidden);
     function suspend(reset=false) {
+        BICharts.clear();
         clearTimeout(timer);
         designer.close(reset);
         controller?.abort();
@@ -327,14 +330,23 @@
         const response=await fetch(app.dataset.api+"print/",{
             method:"POST",signal,
             headers:{"Content-Type":"application/json","X-CSRFToken":app.querySelector("[name=csrfmiddlewaretoken]").value},
-            body:JSON.stringify({...context.payload(layout),format,page})
+            body:JSON.stringify({...context.payload(layout),format,page,interactive:format==="preview" && !candidate})
         });
         if (!response.ok) {
             const msg=await response.json().catch(()=>({}));
             throw new Error(msg.error || "The server could not create the report.");
         }
-        const blob=await response.blob();
+        let blob,points;
+        if(response.headers.get("Content-Type")?.startsWith("application/json")) {
+            const preview=await response.json();
+            const raw=atob(preview.png);
+            const bytes=new Uint8Array(raw.length);
+            for(let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
+            blob=new Blob([bytes],{type:"image/png"});
+            points=preview.points;
+        } else blob=await response.blob();
         if(!candidate && signal && !signal.aborted) {
+            BICharts.mount(points);
             total=Number(response.headers.get("X-Page-Count"));
             if(layout) designer.setTableBounds(JSON.parse(response.headers.get("X-Report-Cells")||"{}"));
             const links=JSON.parse(response.headers.get("X-Report-Links")||"[]");
@@ -352,6 +364,7 @@
         return blob;
     }
     async function refresh(page) {
+        BICharts.clear();
         clearTimeout(timer);
         controller?.abort();
         const active=controller=new AbortController();

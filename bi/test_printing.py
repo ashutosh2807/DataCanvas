@@ -111,6 +111,23 @@ class PaginatedReportTests(TestCase):
         self.assertNotIn("East", details)
         self.assertIn("141,200", totals)
 
+    def test_preview_chart_hover_respects_scope_and_download_permissions(self):
+        chart = dict(kind="bar", sheet=0, chart="column", xColumn=0, yColumn=2, x=0, y=0, w=850, h=800)
+        request = self.publish(page={"print": {"layout": "design", "items": [chart]}})
+        self.grant("page", scope={"column": "Region", "value": "West"})
+        regular = self.post(self.viewer, self.printer, request)
+        self.assertEqual(regular["Content-Type"], "image/png")
+        payload = dict(request, interactive=True)
+        response = self.post(self.viewer, self.printer, payload)
+        self.assertIn("no-store", response["Cache-Control"])
+        info = response.json()
+        self.assertTrue(info["png"].startswith("iVBOR"))
+        self.assertEqual([(p["category"], p["series"], p["value"]) for p in info["points"]],
+                         [("West", "Cost", "96,600")])
+        self.post(self.viewer, self.printer, dict(payload, format="pdf"), 403)
+        self.grant("sheet")
+        self.post(self.viewer, self.printer, payload, 403)
+
     def test_sheet_grant_never_exposes_the_report_page(self):
         request = self.publish(page={"print": {"title": "Report-only title"}})
         self.grant("sheet", download=True, customize=True)

@@ -108,6 +108,9 @@
     user-select: none;
 }
 #bi-page .bp-tile > svg { width: 100%; height: 100%; display: block; }
+#bi-page .bp-point { outline:none; cursor:help; }
+#bi-page .bp-point.bc-active > :is(circle,rect,path) { filter:brightness(1.18) drop-shadow(0 1px 3px #31568580); }
+#bi-page .bp-point.bc-active text { font-weight:700; text-decoration:underline; }
 #bi-page .bp-tile [role="button"] { cursor: pointer; }
 #bi-page .bp-tile [role="button"]:hover text { text-decoration: underline; }
 #bi-page.bp-editing .bp-tile { cursor: grab; touch-action: none; }

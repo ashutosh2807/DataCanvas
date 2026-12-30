@@ -327,7 +327,7 @@ Pick a report date, add an optional logo and link each table to your workbook. T
 
 Open **Applications → Business Intelligence → Try a daily report** for a private, editable sample. Choose **Preview → Date range → Full month → Run period** to combine daily tables using the ETL worker. Select a table in **Design → Format table** to edit its column headings and conditional colors. [See the monthly example](bi-samples/47-monthly-example.png) or [open the daily rows in Excel](bi-samples/Branch-targets.xlsx).
 
-**Create treasury example** demonstrates linked datasets. The [BI walkthrough](BI_REPORTS.md) covers Data, Workbook, Design and Preview, including how to page through a large dataset and download Excel with formulas or values only. See the [example report](bi-samples/Treasury-layout.pdf) or [download the walkthrough and samples](bi-samples/BI-walkthrough.zip).
+**Create treasury example** demonstrates linked datasets. The [BI walkthrough](BI_REPORTS.md) covers Data, Workbook, Design and Preview, including how to [choose chart axes and inspect values](BI_REPORTS.md#choose-chart-columns), page through a large dataset and download Excel with formulas or values only. See the [example report](bi-samples/Treasury-layout.pdf) or [download the walkthrough and samples](bi-samples/BI-walkthrough.zip).
 
 ### Using images in a flowchart
 

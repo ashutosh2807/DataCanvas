@@ -8,17 +8,24 @@
     const panel = $(".bp-panel");
     const fields = $(".bp-fields");
     const filterSelect = $(".bp-filter select");
+    const tooltip = $(".bp-tooltip");
     const rowHeight = 48, gap = 14;
     root.style.setProperty("--bp-row", rowHeight + "px");
     root.style.setProperty("--bp-gap", gap + "px");
-    const typeNames = { kpi: "KPI", bar: "Bar chart", line: "Line chart", donut: "Donut chart", table: "Table", text: "Text" };
+    // Older pages store vertical columns as "bar". Keep those drawings unchanged.
+    const charts = { bar: "Column chart", horizontal: "Bar chart", line: "Line chart", area: "Area chart", pie: "Pie chart", donut: "Donut chart" };
+    const circular = type => type === "pie" || type === "donut";
+    const typeNames = { kpi: "KPI", ...charts, table: "Table", text: "Text" };
     const aggregates = { sum: "Sum", average: "Average", count: "Count", min: "Minimum", max: "Maximum" };
     const formats = { number: "Number", compact: "Compact", percent: "Percent", USD: "USD", EUR: "EUR", GBP: "GBP", INR: "INR" };
     const palette = ["#22826b", "#4775c5", "#9471c7", "#db9034", "#d4695b", "#4299b3"];
     const paths = {
         kpi: "M3 5h18v14H3z M8 10v4 M15 9l-4 6 M12 9h.01 M15 15h.01",
         bar: "M4 20V9h3v11z M11 20V4h3v16z M18 20v-7h3v7z",
+        horizontal: "M4 4h13v3H4z M4 11h16v3H4z M4 18h9v3H4z",
         line: "M3 4v16h18 M6 15l5-6 4 3 6-7",
+        area: "M3 4v16h18 M6 17v-3l5-6 4 3 6-7v13z",
+        pie: "M10 3a9 9 0 1 0 11 11H10z M14 3v7h7a9 9 0 0 0-7-7z",
         donut: "M10 3a9 9 0 1 0 11 11h-5a4 4 0 1 1-6-6z M14 3v7h7a9 9 0 0 0-7-7z",
         table: "M3 4h18v16H3z M3 9h18 M3 14h18 M10 9v11",
         text: "M4 8V5h16v3 M12 5v14 M9 19h6",
@@ -38,7 +45,7 @@
         button.insertAdjacentHTML("afterbegin", icon(mode || add || action));
     }
 
-    let matrix = [], headers = [], metrics = [], dimension = 0;
+    let matrix = [], headers = [], metrics = [], dimension = 0, tables = [];
     let page, canEdit, editing, selected = -1, filter = "", onChange, projection;
     const published = item => projection?.[page.widgets.indexOf(item)];
     let undo = [], redo = [], drag = null, theme, noticeTimer;
@@ -74,9 +81,36 @@
         return { left, right, top, end };
     }
 
+    function tableRanges() {
+        const sheet = Number($(".bp-source")?.value || 0);
+        const choices = (window.BIBooks?.bindings() || []).filter(spec =>
+            spec.sheet === sheet && spec.kind === "table" && !spec.error && spec.range && parseRange(spec.range));
+        if (choices.length) return choices;
+        // Static sheets may start below a title or spacer. Offer the detected
+        // heading row as a range, and always leave the range editable.
+        const top = matrix.findIndex(row => row?.filter(v => String(v ?? "").trim()).length > 1);
+        if (top <= 0 || top >= matrix.length - 1) return [];
+        const cols = headers.flatMap((_, i) => String(matrix[top][i] ?? "").trim() ? [columnName(i)] : []);
+        return [{ title: "Detected headings", range: `${cols[0]}${top+1}:${cols.at(-1)}${matrix.length}` }];
+    }
+
+    function chartColumns(range) {
+        const columns = headers.flatMap((_, i) => i >= range.left && i <= range.right ? [i] : []);
+        const sample = matrix.slice(range.top + 1, Math.min(range.end, range.top + 101));
+        const numbers = columns.filter(i => sample.some(row => numeric(row?.[i]) !== null));
+        const group = columns.find(i => !numbers.includes(i) && String(matrix[range.top]?.[i] ?? "").trim()) ?? columns[0] ?? 0;
+        const value = numbers.find(i => i !== group) ?? numbers[0] ?? group;
+        return { numbers, group, value };
+    }
+
+    function chartDefaults(range = tables[0]?.range || "") {
+        const { group, value, numbers } = chartColumns(parseRange(range));
+        return { range, group, value, aggregate: numbers.length ? "sum" : "count" };
+    }
+
     function widget(source) {
         const type = Object.hasOwn(typeNames, source.type) ? String(source.type) : "table";
-        const chart = ["bar", "line", "donut"].includes(type);
+        const chart = Object.hasOwn(charts, type);
         const w = integer(source.w, type === "kpi" ? 4 : 6, 3, 12);
         const h = integer(source.h, chart || type === "table" ? 6 : 3, chart || type === "table" ? 4 : 3, 20);
         const result = {
@@ -106,8 +140,10 @@
         const selectedMetrics = metrics.length ? metrics.slice(0, 3) : [0];
         const widgets = selectedMetrics.map((value, i) =>
             widget({ type: "kpi", value, x: 12 * i / selectedMetrics.length, w: 12 / selectedMetrics.length, color: palette[i] }));
-        widgets.push(widget({ type: "bar", y: 3, w: 7 }));
-        widgets.push(widget({ type: "donut", y: 3, x: 7, w: 5, value: selectedMetrics.at(-1), color: palette[1] }));
+        const defaults = chartDefaults();
+        widgets.push(widget({ type: "bar", y: 3, w: 7, ...defaults }));
+        widgets.push(widget({ type: "donut", y: 3, x: 7, w: 5, color: palette[1], ...defaults,
+            value: chartColumns(parseRange(defaults.range)).numbers.at(-1) ?? defaults.value }));
         widgets.push(widget({ type: "table", y: 9, w: 12 }));
         return { title: "Performance overview", subtitle: "", filter: dimension, widgets };
     }
@@ -130,6 +166,7 @@
         matrix = Array.isArray(data) ? data : [];
         const columns = matrix.reduce((n, row) => Math.max(n, row?.length || 0), 0);
         headers = Array.from({ length: columns }, (_, i) => header(i));
+        tables = editable ? tableRanges() : [];
         const sample = matrix.slice(1, 101);
         metrics = headers.map((_, i) => i).filter(i => sample.some(r => numeric(r?.[i]) !== null));
         dimension = Math.max(0, headers.findIndex((_, i) => !metrics.includes(i)));
@@ -243,7 +280,29 @@
         return out;
     }
 
+    function mark(item,name,value,percent="") {
+        const metric=published(item)?.metric || header(item.value,parseRange(item.range)?.top);
+        const info=aggregates[item.aggregate]+" of "+metric+" · "+format(value,item.format)+percent;
+        return `<g tabindex="0" role="img" class="bp-point" data-name="${escape(name)}" data-value="${escape(info)}" aria-label="${escape(name+", "+info)}">`;
+    }
+
+    function horizontal(item,w,h,points) {
+        const visible=points.slice(0,Math.max(1,Math.floor((h-50)/22)));
+        const values=visible.map(p=>p.value), min=Math.min(...values,0), max=Math.max(...values,0);
+        const step=(h-52)/visible.length, left=w*.28, scale=(w*.48)/(max-min||1);
+        const zero=left-min*scale;
+        let out=line(zero,42,zero,h-10);
+        visible.forEach(({name,value},i)=>{
+            const y=42+step*(i+.5), length=value*scale, height=Math.min(step*.6,28);
+            out+=mark(item,name,value)+rect(zero+Math.min(0,length),y-height/2,Math.max(1,Math.abs(length)),height,item.color,3);
+            out+=text(left-8,y+4,name,left-20,12,theme.muted,400,"end");
+            out+=text(w-14,y+4,format(value,item.format),w*.24-20,12,theme.ink,600,"end")+"</g>";
+        });
+        if(visible.length<points.length) out+=text(w-20,29,`First ${visible.length} of ${points.length}`,100,11,theme.muted,400,"end");
+        return out;
+    }
     function plot(item, w, h, points) {
+        if(item.type==="horizontal") return horizontal(item,w,h,points);
         const limit = Math.max(1, Math.floor((w - 76) / (item.type === "bar" ? 28 : 9)));
         const visible = points.slice(0, limit);
         const values = visible.map(p => p.value);
@@ -261,16 +320,17 @@
             out += line(left, y(n), w - 18, y(n));
             out += text(left - 8, y(n) + 4, format(n, item.format === "percent" ? "percent" : "compact"), 46, 11, theme.muted, 400, "end");
         }
-        if (item.type === "line") {
+        if (item.type === "line" || item.type==="area") {
             const coords = visible.map((p, i) => `${x(i)},${y(p.value)}`).join(" ");
+            if(item.type==="area") out+=`<polygon points="${x(0)},${y(0)} ${coords} ${x(visible.length-1)},${y(0)}" fill="${item.color}" opacity=".18"/>`;
             out += `<polyline points="${coords}" stroke="${item.color}" stroke-width="2.5" stroke-linejoin="round" fill="none"/>`;
         }
         const stride = Math.ceil(48 / dx);
         visible.forEach(({ name, value }, i) => {
             const barWidth = Math.min(70, dx * .58);
-            out += `<g><title>${escape(str(name))} · ${format(value, item.format)}</title>`;
+            out += mark(item,name,value);
             if (item.type === "bar") {
-                out += rect(x(i) - barWidth / 2, Math.min(y(value), y(0)), barWidth, Math.abs(y(value) - y(0)), item.color, 4);
+                out += rect(x(i) - barWidth / 2, Math.min(y(value), y(0)), barWidth, Math.max(1,Math.abs(y(value) - y(0))), item.color, 4);
             } else {
                 out += `<circle cx="${x(i)}" cy="${y(value)}" r="4" fill="${item.color}" stroke="${theme.surface}" stroke-width="1.5"/>`;
             }
@@ -286,23 +346,25 @@
         const total = points.reduce((sum, p) => sum + p.value, 0);
         if (!total || points.some(p => p.value < 0)) return center(w, h, "Requires positive values");
         const colors = [item.color, ...palette.filter(c => c !== item.color)];
-        const limit = Math.min(colors.length, Math.floor((h - 48) / 22));
+        const limit = Math.max(1,Math.min(colors.length, Math.floor((h - 48) / 22)));
         const slices = points.slice(0, limit);
         if (points.length > limit) slices[limit - 1] = { name: "Other", value: points.slice(limit - 1).reduce((s, p) => s + p.value, 0) };
         const cx = w * .255, cy = h / 2 + 14, r = Math.min(w * .17, (h - 62) * .385);
         let portion = 0, out = "";
         slices.forEach(({ name, value }, i) => {
             const frac = value / total;
-            const dash = Math.max(0, 2 * Math.PI * r * frac - (frac === 1 ? 0 : 2));
-            out += `<g><title>${escape(str(name))} · ${format(value, item.format)}</title>`;
-            out += `<circle cx="${cx}" cy="${cy}" r="${r}" stroke="${colors[i]}" stroke-width="${r * .38}" fill="none" stroke-dasharray="${dash} ${2 * Math.PI * r}" transform="rotate(${portion * 360 - 90} ${cx} ${cy})"/>`;
+            out += mark(item,name,value," ("+(frac*100).toFixed(1)+"%)");
+            if(frac>0) {
+                const path=BICharts.wedgePath([cx,cy,r*1.19,r*1.19,portion*360,frac*360,item.type==="pie"?0:.68]);
+                out+=`<path d="${path}" fill="${colors[i]}" stroke="${theme.surface}" stroke-width="1"/>`;
+            }
             const y = cy + (i - (slices.length - 1) / 2) * 22;
             out += rect(w * .51, y - 4, 8, 8, colors[i], 3);
             out += text(w * .51 + 14, y + 4, name, w * .49 - 76, 12, theme.muted);
             out += text(w - 16, y + 4, `${(frac * 100).toFixed(1)}%`, 47, 12, theme.ink, 600, "end") + "</g>";
             portion += frac;
         });
-        if (r > 38) {
+        if (r > 38 && item.type==="donut") {
             out += text(cx, cy - 4, "Total", r * 1.5, 11, theme.muted, 400, "middle");
             out += text(cx, cy + 15, format(total, item.format), r * 1.5, 15, theme.ink, 650, "middle");
         }
@@ -362,7 +424,7 @@
     }
 
     function graphics(item, w, h) {
-        const titleWidth = item.type === "table" ? w * .42 : w - (["bar", "line"].includes(item.type) ? 126 : 36);
+        const titleWidth = item.type === "table" ? w * .42 : w - (Object.hasOwn(charts,item.type) && !circular(item.type) ? 126 : 36);
         const title = rect(18, 16, 4, 16, item.color, 2) + text(31, 29, titleFor(item), titleWidth, 15, theme.ink, 650);
         if (item.type === "text") return (item.title ? title : "") + note(item, w, h);
         const range = parseRange(item.range);
@@ -372,14 +434,14 @@
             if (!display.count) return title + center(w,h,"No matching rows");
             if (item.type === "table") return title + table(item,w,h,display.rows.slice(),{left:0,top:0});
             if (item.type === "kpi") return kpi(item,w,h,{length:display.count});
-            return title + (item.type === "donut" ? donut(item,w,h,display.points) : plot(item,w,h,display.points));
+            return title + (circular(item.type) ? donut(item,w,h,display.points) : plot(item,w,h,display.points));
         }
         const rows = rowsFor(range);
         if (rows.length && item.type === "table") return title + table(item, w, h, rows, range);
         const { points, values } = seriesFor(rows, item);
         if (!values.length) return title + center(w, h, rows.length ? "No numeric values" : "No matching rows");
         if (item.type === "kpi") return kpi(item, w, h, values);
-        return title + (item.type === "donut" ? donut(item, w, h, points) : plot(item, w, h, points));
+        return title + (circular(item.type) ? donut(item, w, h, points) : plot(item, w, h, points));
     }
 
 
@@ -400,6 +462,7 @@
 
     function resize() {
         if (!page || !grid.clientWidth) return;
+        BICharts.hide();
         theme = colors();
         for (const tile of grid.children) draw(tile);
     }
@@ -477,7 +540,7 @@
 
     function add(type, source) {
         if (page.widgets.length >= 60) return message("This page already has 60 widgets.");
-        const before = state(), item = widget(source || { type });
+        const before = state(), item = widget(source || { type, ...(Object.hasOwn(charts,type)?chartDefaults():{}) });
         item.x = 0;
         item.y = 0;
         for (let y = 0; y <= 1200; y++) {
@@ -521,11 +584,17 @@
                 content += number("size", "Text size", 10, 48);
             } else {
                 const range = parseRange(item.range);
+                if(tables.length && Object.hasOwn(charts,item.type)) {
+                    const choices=tables.map((s,i)=>`<option value="${i}" ${item.range===s.range?"selected":""}>${escape(s.title+" · "+s.range)}</option>`);
+                    content+='<label>Workbook table<select data-field="source"><option value="">Custom range</option>'+
+                        '<option value="all" '+(!item.range?"selected":"")+'>Whole worksheet</option>'+choices.join("")+'</select></label>';
+                }
                 content += input("range", "Sheet range", 20, "Entire sheet") + '<small class="bp-hint">Include headers, e.g. A1:D10. Leave blank to include all rows and columns.</small>';
                 if (item.type !== "table") {
                     const opts = columns(range);
-                    if (item.type !== "kpi") content += dropdown("group", "Group by", opts);
-                    content += dropdown("value", "Value column", opts);
+                    const round=circular(item.type), swapped=item.type==="horizontal";
+                    if (item.type !== "kpi") content += dropdown("group", round?"Slice labels":swapped?"Y axis · Category":"X axis · Category", opts);
+                    content += dropdown("value",item.type==="kpi"?"Value column":round?"Slice values":swapped?"X axis · Value":"Y axis · Value",opts);
                     content += `<div class="bp-pair">${dropdown("aggregate", "Calculate", aggregates)}${dropdown("format", "Format", formats)}</div>`;
                 }
             }
@@ -544,7 +613,8 @@
         if (!editing) return;
         const before = state(), item = page.widgets[selected];
         if (item) {
-            const changed = widget({ ...item, [key]: value });
+            const patch=key==="range" && Object.hasOwn(charts,item.type) ? chartDefaults(value) : {[key]: value};
+            const changed = widget({ ...item, ...patch });
             page.widgets[selected] = changed;
             viewSorts.delete(item);
             arrange(page.widgets, changed);
@@ -567,6 +637,11 @@
         const input = event.target, key = input.dataset.field;
         if (!key || ["text", "title", "subtitle"].includes(key)) return;
         let value = input.value;
+        if(key==="source") {
+            if(value==="") return fields.querySelector('[data-field="range"]').focus();
+            if(value==="all") return update("range","");
+            return update("range",tables[Number(value)].range);
+        }
         if (key === "range") {
             value = value.toUpperCase().trim();
             if (!parseRange(value)) {
@@ -633,7 +708,17 @@
         if (event.key === "Escape") select(-1);
     });
 
+    function inspect(event) {
+        const point=event.target.closest(".bp-point");
+        if(point && !drag?.moved) BICharts.show(point,point.dataset.name,point.dataset.value,event.type==="focusin"?null:event);
+        else BICharts.hide();
+    }
+    grid.addEventListener("pointermove",inspect);
+    grid.addEventListener("focusin",inspect);
+    grid.addEventListener("focusout",BICharts.hide);
+    grid.addEventListener("pointerleave",BICharts.hide);
     grid.addEventListener("pointerdown", event => {
+        if(event.pointerType==="touch") inspect(event);
         const tile = event.target.closest(".bp-tile");
         if (!editing || !tile || event.button || !event.isPrimary || getComputedStyle(grid).getPropertyValue("--bp-stack") ||
             event.target.closest("[data-sort], .bp-configure")) return;

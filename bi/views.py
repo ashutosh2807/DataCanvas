@@ -1,5 +1,6 @@
 """Report APIs. Oracle access is separate from access to a published snapshot."""
 
+import base64
 from functools import wraps
 import json
 from uuid import UUID
@@ -660,14 +661,22 @@ def print_report(request, body):
     labels.setdefault("generated_by", request.user.get_username())
     labels.setdefault("generated_time", timezone.localtime().strftime("%I:%M:%S %p"))
     links = []
+    # Collect chart hit targets from the same permission-filtered page as the image.
+    # Many charts can exceed proxy header limits, so send them in the response body.
+    chart_points = [] if fmt == "preview" and body.get("interactive") is True else None
     cell_bounds = {} if draft and fmt == "preview" and options.get("layout") == "design" else None
     content, pages = printing.render(name, matrices, options, limited=limited, links=links,
                                      parameters=labels, tables=combined, references=references, cell_bounds=cell_bounds,
-                                     preview_page=None if fmt == "pdf" else body.get("page", 1))
+                                     preview_page=None if fmt == "pdf" else body.get("page", 1),
+                                     chart_points=chart_points)
     mime = {"pdf": "application/pdf", "jpeg": "image/jpeg", "preview": "image/png"}[fmt]
     if fmt != "pdf":
         content = printing.raster(content, 1, fmt == "jpeg")
-    response = HttpResponse(content, content_type=mime)
+    if chart_points:
+        response = JsonResponse({"png": base64.b64encode(content).decode("ascii"), "points": chart_points},
+                                json_dumps_params={"separators": (",", ":")})
+    else:
+        response = HttpResponse(content, content_type=mime)
     response["X-Page-Count"] = str(pages)
     if fmt == "preview" and links:
         response["X-Report-Links"] = json.dumps(links, separators=(",", ":"))

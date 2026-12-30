@@ -225,10 +225,21 @@ Select **Update preview** and **Save report**. Check print ranges and formula re
 
 1. Open **Design**. The first edit converts the automatic table ranges to movable frames. Choose **Header & footer** for titles, page numbers and recurring text. Use **Page layout** to change paper size, orientation and row spacing.
 2. Choose **Heading** or **Text box**. Type a title such as “Weekly activity” and adjust font, wrap, alignment, padding, fill and border in **Properties**. Text can include `{date}` and `{page}`. Choose **Field**, select **Summary** and bind cell `C2` to display the recalculated transaction total.
-3. Choose **Workbook** to insert a linked table or **Blank table** for your own cells. Adjust its font and frame. Choose **Chart** and set the range to `A3:B10` on **Detail**. Use one row of headings, a label column and one numeric column. Bar, column and line charts support up to 40 data rows. Pie charts take up to 12.
+3. Choose **Workbook** to insert a linked table or **Blank table** for your own cells. Adjust its font and frame. To [add a chart](#choose-chart-columns), use **Design → Chart** and choose the table and axes in **Chart setup**.
 4. Use **Image** to place a PNG, JPEG or WebP file. Add a **Link** with an HTTP or HTTPS address. Add **Shape** or **Line** for separators and callouts. Images are stored with the report version.
 5. Drag a frame to position it. Resize from an edge or corner. Use the object list to select overlapping frames. Use the arrow keys for fine movement or enter percentages in **Properties**. The frame limits how many rows fit before a new page starts. Tables repeat headings and other elements can repeat on every page.
 6. Try **Undo** or **Redo**. **Use automatic layout** discards the custom layout after confirmation. Saved layouts can be recovered from **Versions**.
+
+### Choose chart columns
+
+1. Select **Design → Chart**. The **Properties** pane opens with the workbook table, chart type and column choices. Select a table by name, choose **Whole worksheet**, or enter a custom range with the headings in its first row. To include calculated columns beside a linked table, extend the range to include them.
+2. In the treasury example, use **Detail** and `A3:C10`. Choose **Line**, set **X axis** to **A · Report date**, and **Y axis** to **C · Transactions**. The chart skips column B. A horizontal bar chart places categories on Y and values on X. Pie and donut charts use slice labels and nonnegative values.
+3. Keep **One point per row** for daily figures. To combine repeated labels in the selected workbook rows, choose **Sum**, **Average**, **Count nonempty**, **Minimum** or **Maximum**. For totals over an entire large dataset, build a grouped summary in Workbook first. The printable frame supports up to 40 points for column, horizontal bar, line and area charts, or 12 for pie and donut. If labels are crowded, enlarge the frame or narrow the range.
+4. Hover over a mark or a slice's legend entry in Design or Preview to see its value. In Preview, press **Tab** to focus a chart and the arrow keys to step through points. **Escape** dismisses the tooltip. PDF and JPEG retain the chart as static artwork.
+
+![Choosing Region and Cost from a three-column table, with the North value highlighted](bi-samples/chart-setup.png)
+
+For a separate interactive dashboard, open **Preview → Charts** as an editor. Choose a worksheet and add a chart. The widget settings let you choose columns, grouping and number format. Place a chart on the Design page to include it in the printed report.
 
 ### 4. Preview and download
 
@@ -284,6 +295,7 @@ Install Playwright Core for Node.js and Chrome. From the project root in the act
 ```powershell
 python -m sql_tests.run_bi_browser
 python -m sql_tests.run_bi_browser --shell
+python -m sql_tests.run_bi_browser --charts
 python -m sql_tests.run_bi_browser --layouts --screenshots "$env:TEMP/bi-layouts"
 python -m sql_tests.run_bi_browser --studio --screenshots "$env:TEMP/bi-screenshots"
 node --test sql_tests/browser_bi_sheet.test.cjs sql_tests/browser_bi_books.test.cjs

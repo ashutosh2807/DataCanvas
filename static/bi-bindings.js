@@ -23,6 +23,14 @@ window.BIBindings = (() => {
         panel.hidden=!on;
         if(on && !$("br-settings").hidden) $("br-close").click();
     }
+    // A docked list can become a floating drawer after rotating or resizing.
+    // Keep it from covering the active object's properties on a narrow page.
+    let floating=false;
+    new ResizeObserver(()=>{
+        const overlay=getComputedStyle(panel).position==="absolute";
+        if(overlay && !floating && !panel.hidden) open(false);
+        floating=overlay;
+    }).observe($("br-print"));
     toggle.onclick=()=>open(expanded=panel.hidden);
     panel.querySelector("button").onclick=()=>open(expanded=false);
     for(const id of ["br-design","bd-bands"]) $(id).addEventListener("click",()=>{

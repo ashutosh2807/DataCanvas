@@ -39,6 +39,7 @@ def main():
     suite = parser.add_mutually_exclusive_group()
     suite.add_argument("--studio", action="store_true", help="Test the four layers with a large synthetic ledger")
     suite.add_argument("--design", action="store_true", help="Test multipage authoring and inline editing")
+    suite.add_argument("--charts", action="store_true", help="Test chart bindings, hover and preview")
     suite.add_argument("--layouts", action="store_true", help="Test reusable layouts and grouped headings")
     suite.add_argument("--shell", action="store_true", help="Test public pages, sign-in and workspace navigation")
     suite.add_argument("--data", action="store_true", help="Test source tracing and visual relationships")
@@ -116,6 +117,7 @@ def main():
                 worker.start()
             try:
                 test = ("browser_bi_studio.test.cjs" if args.studio else
+                        "browser_bi_charts.test.cjs" if args.charts else
                         "browser_workspace_shell.test.cjs" if args.shell else
                         "browser_bi_layouts.test.cjs" if args.layouts else
                         "browser_bi_data.test.cjs" if args.data else

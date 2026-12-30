@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from .workbook import cell_position, check_shape, check_size
 from . import cell_refs, expressions, headings, manual_table, shapes, table_styles
-from .charts import draw_chart
+from .charts import chart_data, draw_chart, validate_chart
 from .media import draw_image, image_bytes, web_link
 
 # PDFium cannot be entered by two threads in one process.
@@ -142,10 +142,6 @@ def template(settings, *, assets=None):
             if (not isinstance(weights, list) or len(weights) > 100 or
                     any(type(v) not in (float, int) or not 0 < v <= 1000 for v in weights)):
                 raise ValidationError("Enter positive column widths.")
-        elif item["kind"] == "bar":
-            if (item.get("chart", "bar") not in ("bar", "column", "pie", "trend")
-                    or type(item.get("size", 8)) is not int or not 6 <= item.get("size", 8) <= 16):
-                raise ValidationError("Check the chart type and label size.")
         elif item["kind"] == "image":
             if item.get("fit", "contain") not in ("contain", "cover", "stretch"):
                 raise ValidationError("Choose how to fit the image.")
@@ -173,6 +169,10 @@ def template(settings, *, assets=None):
             raise ValidationError("Check the object text and appearance.")
     for group in tables.values():
         template({"sections": group})
+        for item in group:
+            if item["kind"] == "bar":
+                _, left, _, right = region(item["range"]) if item.get("range") else (0, 0, 0, 100)
+                validate_chart(item, right - left)
     return settings
 
 
@@ -282,7 +282,7 @@ def _table_borders(pdf, style, x, widths, edges, groups=()):
 
 
 def render(name, matrices, settings, date=None, *, limited=False, preview_page=None, links=None, parameters=None,
-           tables=None, references=None, cell_bounds=None):
+           tables=None, references=None, cell_bounds=None, chart_points=None):
     try:
         from reportlab.lib import pagesizes
         from reportlab.pdfgen.canvas import Canvas
@@ -520,10 +520,15 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
                         value += fmt(v)
                 shapes.draw_text(pdf,item,(x,top,span,depth),value,fonts(item),color,text)
             elif kind == "bar":
-                _, labels, rows = sections(matrices, {"sections": [item]})[0][0]
+                if item["sheet"] >= len(matrices):
+                    raise ValidationError("Select an existing worksheet for the chart.")
+                matrix = matrices[item["sheet"]]
+                extent = region(item["range"]) if item.get("range") else (0, 0, len(matrix), 100)
+                labels, rows = chart_data(item, matrix, extent)
                 chart = {"color": accent, **item, "title": tokens(item.get("title", ""))}
                 draw_chart(pdf, chart, labels, rows, (x, top, span, depth),
-                           fonts(item), text, rect, fmt)
+                           fonts(item), text, rect, fmt, chart_points=chart_points if page_no == preview_page else None,
+                           page_size=(width, height), item_index=idx)
 
     # A design page owns its own objects and may span multiple printed pages.
     # Finish all of its tables before starting the next page. Keep the original

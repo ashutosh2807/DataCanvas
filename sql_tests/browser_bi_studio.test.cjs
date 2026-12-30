@@ -269,6 +269,9 @@ test("BI ribbons, linked tables, large batches and print layout", {
         await update("titleSize",12);
         await update("size",10);
         await add("bar");
+        // A selected Summary frame must not redirect a new Detail chart.
+        assert.equal(await p.inputValue(field("sheet")),"0");
+        assert.match(await p.locator(field("yColumn")).textContent(),/Records/);
         await pick("chart","trend");
         await rect(51,12,49,43);
         await update("range","A3:B10");

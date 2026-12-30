@@ -16,6 +16,81 @@ _PALETTE = (
 )
 
 
+_AGGREGATES = {"sum": "Sum", "average": "Average", "count": "Count", "min": "Minimum", "max": "Maximum"}
+
+
+def validate_chart(item, width):
+    if (item.get("chart", "bar") not in ("bar", "column", "trend", "area", "pie", "donut")
+            or type(item.get("size", 8)) is not int or not 6 <= item.get("size", 8) <= 16):
+        raise ValidationError("Check the chart type and label size.")
+    if item.get("chartAggregate", "none") not in ("none", *_AGGREGATES):
+        raise ValidationError("Choose how to summarize the chart values.")
+    x, y = item.get("xColumn", 0), item.get("yColumn", 1)
+    if any(type(c) is not int or not 0 <= c < width for c in (x, y)):
+        raise ValidationError("Choose both chart columns within the selected range.")
+    if x == y:
+        raise ValidationError("Choose different columns for the chart categories and values.")
+
+
+def chart_data(item, matrix, bounds):
+    """Project by position before dropping empty columns. Offsets travel with a moved table."""
+    top, left, end, right = bounds
+    if top >= len(matrix):
+        raise ValidationError("Choose a chart range with headings and data.")
+    width = min(right, max(map(len, matrix[top:end]))) - left
+    validate_chart(item, width)
+    x, y = item.get("xColumn", 0), item.get("yColumn", 1)
+    method = item.get("chartAggregate", "none")
+    if "xColumn" not in item and "yColumn" not in item:
+        # Legacy two-column charts ignored empty spacer columns.
+        used = sorted({i for row in matrix[top:end] for i, cell in enumerate(row[left:right])
+                       if cell is not None and cell != ""})
+        if len(used) == 2:
+            x, y = used
+    x, y = left + x, left + y
+
+    def cell(row, index):
+        return row[index] if index < len(row) else None
+
+    labels = []
+    for column in (x, y):
+        value = cell(matrix[top], column)
+        labels.append(str(value) if value not in (None, "") else f"Column {column+1}")
+    limit = 12 if item.get("chart") in ("pie", "donut") else 40
+    rows, groups = [], {}
+    for row in matrix[top+1:end]:
+        category, value = cell(row, x), cell(row, y)
+        if value in (None, "") and (category in (None, "") or method != "none"):
+            continue
+        if category is None or not str(category).strip():
+            raise ValidationError("Choose a category column with a label for each value.")
+        if method != "count" and (type(value) not in (int, float, Decimal) or not math.isfinite(value)):
+            raise ValidationError("Choose a numeric value column or use Count to count nonempty cells.")
+        if method == "none":
+            rows.append((category, value))
+        else:
+            key = " ".join(str(category).split())
+            groups.setdefault(key, []).append(value)
+        if len(rows) > limit or len(groups) > limit:
+            raise ValidationError(f"This chart fits up to {limit} points. Group repeated categories or narrow the range.")
+    if method != "none":
+        labels[1] = f"{_AGGREGATES[method]} of {labels[1]}"
+        for category, values in groups.items():
+            if method == "count":
+                value = len(values)
+            elif method in ("min", "max"):
+                value = (min if method == "min" else max)(values)
+            else:
+                # Keep decimal totals precise, including mixed integers and floats.
+                value = sum(Decimal(str(v)) for v in values)
+                if method == "average":
+                    value /= len(values)
+            rows.append((category, value))
+    if not rows:
+        raise ValidationError("Choose a chart range with at least one data row below the headings.")
+    return labels, rows
+
+
 def _series(labels, rows, pie):
     limit = 12 if pie else 40
     if (len(labels) != 2 or not 1 <= len(rows) <= limit
@@ -33,7 +108,7 @@ def _series(labels, rows, pie):
     except (ValueError, OverflowError):
         raise ValidationError("Use a finite number for each chart value.") from None
     if pie and (min(values) < 0 or max(values) == 0):
-        raise ValidationError("Pie charts need nonnegative values with at least one positive value.")
+        raise ValidationError("Pie and donut charts need nonnegative values with at least one positive value.")
     # Scale before adding values or subtracting extremes to avoid overflow.
     scale = max(map(abs, values)) or 1
     return scale, [v / scale for v in values]
@@ -52,14 +127,11 @@ def _ticks(low, high, scale, count):
     return [(value, f"{value * scale:,.6g}") for value in ticks]
 
 
-def draw_chart(pdf, item, labels, rows, bounds, fonts, text, rect, fmt):
+def draw_chart(pdf, item, labels, rows, bounds, fonts, text, rect, fmt, *,
+               chart_points=None, page_size=None, item_index=None):
     style = item.get("chart", "bar")
     pt = item.get("size", 8)
-    if style not in ("bar", "column", "trend", "pie"):
-        raise ValidationError("Choose a bar, column, line or pie chart.")
-    if type(pt) is not int or not 6 <= pt <= 16:
-        raise ValidationError("Use a chart label size between 6 and 16 points.")
-    scale, values = _series(labels, rows, style == "pie")
+    scale, values = _series(labels, rows, style in ("pie", "donut"))
     count = len(rows)
     x, top, span, depth = bounds
     regular, bold = fonts
@@ -69,7 +141,8 @@ def draw_chart(pdf, item, labels, rows, bounds, fonts, text, rect, fmt):
     small = "Enlarge the chart, reduce the label size or select fewer rows."
     if span < max(125, 12 * pt) or height < pt + 4:
         raise ValidationError(small)
-    text(item.get("title") or labels[1], x, top - title_size, span, bold, title_size, color)
+    heading = labels[1] + " by " + labels[0] if "xColumn" in item else labels[1]
+    text(item.get("title") or heading, x, top - title_size, span, bold, title_size, color)
     bottom = top - depth
     top = bottom + height
 
@@ -87,6 +160,29 @@ def draw_chart(pdf, item, labels, rows, bounds, fonts, text, rect, fmt):
     if low == high:
         high = 1
 
+    # Express the exact PDF mark in percentages of the displayed page. Only
+    # collect the two selected columns and bound text from large workbook cells.
+    def hit(i, box, *, wedge=None, legend=None):
+        if chart_points is None:
+            return
+        page_width, page_height = page_size
+
+        def relative(left, top, w, h):
+            return [round(v * 100, 5) for v in
+                    (left / page_width, 1 - top / page_height, w / page_width, h / page_height)]
+
+        point = {"item": item_index, "category": categories[i][:256], "series": labels[1][:256],
+                 "value": fmt(rows[i][1])[:320], "box": relative(*box)}
+        if style in ("area", "trend"):
+            point["dot"] = True
+        if legend:
+            point["legend"] = relative(*legend)
+            point["percent"] = shares[i]
+        if wedge:
+            cx, cy, r, angle, sweep, hole = wedge
+            point["slice"] = [*relative(cx, cy, r, r), angle, sweep, hole]
+        chart_points.append(point)
+
     if style == "bar":
         step = height / count
         names = min(category_width, span * .32)
@@ -101,11 +197,12 @@ def draw_chart(pdf, item, labels, rows, bounds, fonts, text, rect, fmt):
             length = value * plot / (high - low)
             if length:
                 rect(axis + min(0, length), middle + thickness / 2, abs(length), thickness, color)
+            hit(i, (axis + min(0, length), middle + thickness / 2, max(1, abs(length)), thickness))
             text(categories[i], x, middle - pt * .35, names, regular, pt, _INK)
             text(numbers[i], x + span - number_width, middle - pt * .35, number_width, regular, pt, _INK, True)
         return
 
-    if style == "pie":
+    if style in ("pie", "donut"):
         # A tall frame has room for a larger pie above the legend.
         stacked = height - count * (pt + 4) - pt > span * .55
         diameter = min(span * .85, height - count * (pt + 4) - pt) if stacked else min(height, span * .45)
@@ -130,15 +227,30 @@ def draw_chart(pdf, item, labels, rows, bounds, fonts, text, rect, fmt):
         pdf.setLineWidth(.9)
         pdf.setLineJoin(1)
         angle, radius = 90, diameter / 2 - 1
+        hole = .56 if style == "donut" else 0
         for i, value in enumerate(values):
             sweep = 360 * value / total
+            middle = legend_top - (i + .5) * step
+            entry = (start, middle + step / 2, legend, step)
             # ReportLab cannot construct a zero-angle arc for a vanishingly small slice.
             if sweep > 1e-8:
                 pdf.setFillColor(colors[i])
-                pdf.wedge(cx - radius, cy - radius, cx + radius, cy + radius,
-                          angle, -sweep, fill=1, stroke=sweep < 360)
+                if hole:
+                    # Trace the inner arc in reverse so the page shows through.
+                    inner = radius * hole
+                    path = pdf.beginPath()
+                    path.arc(cx - radius, cy - radius, cx + radius, cy + radius, angle, -sweep)
+                    path.arcTo(cx - inner, cy - inner, cx + inner, cy + inner, angle - sweep, sweep)
+                    path.close()
+                    pdf.drawPath(path, fill=1, stroke=sweep < 360)
+                else:
+                    pdf.wedge(cx - radius, cy - radius, cx + radius, cy + radius,
+                              angle, -sweep, fill=1, stroke=sweep < 360)
+                hit(i, (cx - radius, cy + radius, 2 * radius, 2 * radius),
+                    wedge=(cx, cy, radius, 90 - angle, sweep, hole), legend=entry)
                 angle -= sweep
-            middle = legend_top - (i + .5) * step
+            else:
+                hit(i, entry, legend=entry)
             rect(start, middle + .45 * pt, .9 * pt, .9 * pt, colors[i])
             y = middle - pt * .35
             text(categories[i], start + 1.5 * pt, y, names, regular, pt, _INK)
@@ -148,7 +260,7 @@ def draw_chart(pdf, item, labels, rows, bounds, fonts, text, rect, fmt):
         pdf.restoreState()
         return
 
-    # Columns and lines share the same axes. Keep every point when the
+    # Columns, lines and areas share the same axes. Keep every point when the
     # categories are dense, spacing the captions to avoid collisions.
     ticks = _ticks(low, high, scale, max(3, min(6, int(height / (pt * 3)))))
     tick_width = max(width(label) for _, label in ticks)
@@ -165,17 +277,30 @@ def draw_chart(pdf, item, labels, rows, bounds, fonts, text, rect, fmt):
     def y_pos(value):
         return floor + (value - low) * rise / (high - low)
 
+    points = [(left + step * (i + .5), y_pos(v)) for i, v in enumerate(values)]
+    zero = y_pos(0)
+    if style == "area" and count > 1:
+        pdf.saveState()
+        pdf.setFillColor(color)
+        pdf.setFillAlpha(.2)
+        path = pdf.beginPath()
+        path.moveTo(points[0][0], zero)
+        for cx, y in points:
+            path.lineTo(cx, y)
+        path.lineTo(points[-1][0], zero)
+        path.close()
+        pdf.drawPath(path, fill=1, stroke=0)
+        pdf.restoreState()
     for value, label in ticks:
         y = y_pos(value)
         text(label, x, y - pt * .35, tick_width, regular, pt, _MUTED, True)
         rect(left, y + .3, plot, .6, _GRID if value else _AXIS)
-    points = [(left + step * (i + .5), y_pos(v)) for i, v in enumerate(values)]
     if style == "column":
         thickness = min(step * .62, pt * 6)
-        zero = y_pos(0)
-        for cx, y in points:
+        for i, (cx, y) in enumerate(points):
             if y != zero:
                 rect(cx - thickness / 2, max(y, zero), thickness, abs(y - zero), color)
+            hit(i, (cx - thickness / 2, max(y, zero), thickness, max(1, abs(y - zero))))
     else:
         pdf.saveState()
         pdf.setStrokeColor(color)
@@ -184,8 +309,10 @@ def draw_chart(pdf, item, labels, rows, bounds, fonts, text, rect, fmt):
         for (a, b), (c, d) in zip(points, points[1:]):
             pdf.line(a, b, c, d)
         pdf.setFillColor("#FFFFFF")
-        for cx, y in points:
+        r = min(5, step / 2)
+        for i, (cx, y) in enumerate(points):
             pdf.circle(cx, y, min(2.4, step * .22), stroke=1, fill=1)
+            hit(i, (cx - r, y + r, 2 * r, 2 * r))
         pdf.restoreState()
     for slot in range(slots):
         i = round(slot * (count - 1) / max(1, slots - 1))

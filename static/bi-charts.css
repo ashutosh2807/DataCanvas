@@ -1,0 +1,27 @@
+#bd-fields .bc-setup { grid-column:1/-1; padding-bottom:10px; border-bottom:1px solid var(--line); }
+#bd-side .bc-setup label { font-weight:550; margin:8px 0; }
+#bd-side .bc-setup select { width:100%; min-width:0; font-weight:400; }
+#bd-side .bc-setup [data-key=chart] { font-weight:650; color:var(--br-accent); background:var(--br-tint); }
+#bd-side .bc-setup :is([data-key=xColumn],[data-key=yColumn]) { border-left:3px solid var(--br-accent); }
+#bd-side .bc-setup button { width:100%; }
+#bd-side .bc-setup .bc-help { display:block; font-size:11.5px; line-height:1.45; color:var(--muted); }
+#bd-side .bc-setup .bc-warning { color:var(--danger,#c24c34); }
+@media(max-width:760px) {
+    #bd-fields .bc-setup { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 10px; }
+    #bd-side .bc-setup label { margin:0; }
+    #bd-side .bc-setup .bc-help { align-self:center; }
+    #bd-side .bc-setup button { grid-column:1/-1; }
+}
+#br-paper .bc-marks { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+.bc-marks g { fill:transparent; stroke:transparent; outline:none; }
+.bc-marks g > * { vector-effect:non-scaling-stroke; stroke-width:2px; }
+.bc-marks .bc-active { fill:#5d9bf056; stroke:#135fda; filter:drop-shadow(0 0 1px white); }
+.bc-tooltip {
+    position:fixed; z-index:10000; pointer-events:none; padding:9px 13px;
+    background:#11243b; border:1px solid #486381; border-radius:7px; color:white;
+    box-shadow:0 4px 18px #071e3538; font:13px/1.5 "Segoe UI",sans-serif;
+    max-width:min(310px,90vw); overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+}
+.bc-tooltip strong { display:block; font-size:13px; }
+.bc-tooltip span { display:block; color:#c4dffd; }
+@media print { .bc-tooltip,.bc-marks { display:none!important; } }

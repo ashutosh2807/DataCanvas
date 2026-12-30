@@ -854,22 +854,6 @@
         const item={kind:"label",...textStyles().body, text:"",w:650,h:175};
         if(insert(positionAt(item,e.clientX,e.clientY))) editText(selectedNode(),item);
     };
-    function binding(kind) {
-        const sheet=BIBooks.activeIndex();
-        const range=BISheet.selectionRange();
-        if(kind==="field") return {sheet,cell:range.split(":")[0]};
-        const spec=BIBooks.reportTables()[0];
-        if(kind==="bar" && (!range.includes(":") || spec && range===spec.range)) {
-            if (spec) {
-                const [from,to]=spec.range.split(":").map(BISheet.parse);
-                if(to.col>from.col) return {sheet:spec.sheet,title:spec.title,
-                    range:BISheet.address(from.row,from.col)+":"+BISheet.address(Math.min(to.row,from.row+10),from.col+1)};
-            }
-            const dims=BIBooks.values(sheet);
-            return {sheet, range:"A1:B"+Math.max(2,Math.min(11,dims.length))};
-        }
-        return {sheet,range:range.includes(":") ? range : ""};
-    }
     // Convert locally to a bounded raster. Neither a local path nor a URL is sent.
     function pickImage(replace) {
         const fileInput=$("file");
@@ -924,8 +908,9 @@
         const accent=settings.accent||"#225876";
         const attrs={
             table:()=>({sheet:0,manual:BIManualTable.blank(),w:680,h:270,color:accent,grid:true}),
-            bar:()=>({...binding(kind),y:250,w:560,h:530,color:accent}),
-            field:()=>({...binding(kind),size:16,bold:true,h:95}),
+            bar:()=>({...BICharts.initial(chosen()),...(settings.items.some(onPage)?
+                {y:250,w:600,h:530}:{y:35,w:960,h:520}),color:accent}),
+            field:()=>({sheet:BIBooks.activeIndex(),cell:BISheet.selectionRange().split(":")[0],size:16,bold:true,h:95}),
             label:()=>({text:"Report text",size:12,bold:true,wrap:true,h:100}),
             paragraph:()=>({kind:"label",text:"Write your paragraph",...textStyles().body,w:850,h:200}),
             heading:()=>({kind:"label",text:"Section heading",...textStyles().heading,w:760,h:120}),
@@ -936,6 +921,7 @@
         const item={...base,...attrs[kind]()};
         item.y=Math.min(item.y,1000-item.h);
         Object.assign(item,positionAt(item,x,y));
+        if(kind==="bar") collapsed.delete("Chart setup");
         if(!insert(item)) return;
         $("side").scrollTop=0;
         selectedNode()?.focus({preventScroll:true});
@@ -1373,9 +1359,17 @@
             field("Border color","stroke","color","#225876",row);
             sizeField("Border (pt)","strokeWidth",0,12,row,0,.5);
         }
-        if(kind==="bar") field("Chart type","chart",[["bar","Bar"],["column","Column"],["trend","Line"],["pie","Pie"]],"bar");
         const table=kind==="table"||kind==="bar";
-        if(table||kind==="field") {
+        if(kind==="bar") {
+            heading("Chart setup");
+            BICharts.setup(item,fields,field,changes=>{
+                remember();
+                Object.assign(item,changes);
+                if(!item.bindingId) delete item.bindingId;
+                commit(false);
+            });
+            field("Heading","title").placeholder="Automatic from columns";
+        } else if(table||kind==="field") {
             heading("Content",item.bindingId?"Linked":item.manual?"On this page":null);
             const sources=BIBooks.bindings().filter(s=>s.kind==="table" && !s.error);
             if(table && sources.length) {
@@ -1545,7 +1539,7 @@
             };
         }
         const hints={
-            bar:"Use two columns with headings, labels and numbers. Up to 40 rows, or 12 for a pie.",
+            bar:"Hover over marks for values. In Preview, use Tab and the arrow keys to explore each chart.",
             link:"Use an HTTP or HTTPS destination. Open links from Preview or the PDF.",
             image:"Images are included with this report version. A link opens in Preview and PDF.",
             field:"The server fills this field from the chosen worksheet cell.",
