@@ -1,10 +1,10 @@
+const env = require("./browser_env.cjs");
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const {join}=require("node:path");
-const {chromium}=require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
-const env=process.env;
+const {chromium}=require(env.DATACANVAS_PLAYWRIGHT_MODULE || "playwright-core");
 test("Insert editable report layouts, link, reuse and export",{
-    skip:!env.QUERYCANVAS_PROCEDURE_TEST_USER,timeout:110000
+    skip:!env.DATACANVAS_PROCEDURE_TEST_USER,timeout:110000
 },async t=>{
     const browser=await chromium.launch({channel:"chrome",headless:true});
     t.after(()=>browser.close());
@@ -43,9 +43,9 @@ test("Insert editable report layouts, link, reuse and export",{
     };
     const manual=p.locator(".bd-object[data-manual]");
     try {
-        await p.goto(env.QUERYCANVAS_URL+"/business-intelligence/");
-        await p.fill("#username",env.QUERYCANVAS_PROCEDURE_TEST_USER);
-        await p.fill("#password",env.QUERYCANVAS_PROCEDURE_TEST_PASSWORD);
+        await p.goto(env.DATACANVAS_URL+"/business-intelligence/");
+        await p.fill("#username",env.DATACANVAS_PROCEDURE_TEST_USER);
+        await p.fill("#password",env.DATACANVAS_PROCEDURE_TEST_PASSWORD);
         await p.click("form button[type=submit]");
         await ready();
         await p.fill("#bi-name","Example schedules");

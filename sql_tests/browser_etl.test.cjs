@@ -1,19 +1,20 @@
-// Run against an isolated local QueryCanvas server with an ETL manager account.
+// Run against an isolated local DATACanvas server with an ETL manager account.
+const env = require("./browser_env.cjs");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { test } = require("node:test");
-const { chromium } = require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
+const { chromium } = require(env.DATACANVAS_PLAYWRIGHT_MODULE || "playwright-core");
 
-const app = process.env.QUERYCANVAS_URL || "http://127.0.0.1:8000";
-const username = process.env.QUERYCANVAS_ETL_TEST_USER;
-const password = process.env.QUERYCANVAS_ETL_TEST_PASSWORD;
-const profile = process.env.QUERYCANVAS_ETL_TEST_PROFILE || "fixture";
+const app = env.DATACANVAS_URL || "http://127.0.0.1:8000";
+const username = env.DATACANVAS_ETL_TEST_USER;
+const password = env.DATACANVAS_ETL_TEST_PASSWORD;
+const profile = env.DATACANVAS_ETL_TEST_PROFILE || "fixture";
 
 test("dated dashboard, nested function blocks, revisions, schedules, runs and recent views", {
     skip: !username || !password ? "Set isolated ETL test account credentials" : false,
     timeout: 45000
 }, async (t) => {
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.setDefaultTimeout(7000);

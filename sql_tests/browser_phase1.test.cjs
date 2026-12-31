@@ -1,13 +1,14 @@
 // Start the Django development server and install playwright-core in a test environment.
-// QUERYCANVAS_URL and QUERYCANVAS_PLAYWRIGHT_MODULE can override the defaults below.
+// DATACANVAS_URL and DATACANVAS_PLAYWRIGHT_MODULE can override the defaults below.
+const env = require("./browser_env.cjs");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const { after, test } = require("node:test");
-const { chromium } = require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
+const { chromium } = require(env.DATACANVAS_PLAYWRIGHT_MODULE || "playwright-core");
 
-const app = process.env.QUERYCANVAS_URL || "http://127.0.0.1:8000";
+const app = env.DATACANVAS_URL || "http://127.0.0.1:8000";
 const browserReady = chromium.launch({
-    channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome",
+    channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome",
     headless: true
 });
 after(async () => { await (await browserReady).close(); });

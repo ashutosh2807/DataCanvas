@@ -1,10 +1,10 @@
+const env = require("./browser_env.cjs");
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const {join}=require("node:path");
-const {chromium}=require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
-const env=process.env;
+const {chromium}=require(env.DATACANVAS_PLAYWRIGHT_MODULE || "playwright-core");
 test("Public pages fit the window and leave the app workspaces independent", {
-    skip:!env.QUERYCANVAS_PROCEDURE_TEST_USER,timeout:90000
+    skip:!env.DATACANVAS_PROCEDURE_TEST_USER,timeout:90000
 },async t=>{
     const browser=await chromium.launch({channel:"chrome",headless:true});
     t.after(()=>browser.close());
@@ -13,11 +13,13 @@ test("Public pages fit the window and leave the app workspaces independent", {
     const errors=[];
     p.on("pageerror",e=>errors.push(e.message));
     p.on("request",r=>{
-        if(/^https?:/.test(r.url()) && new URL(r.url()).origin!==env.QUERYCANVAS_URL) errors.push("External request");
+        if(/^https?:/.test(r.url()) && new URL(r.url()).origin!==env.DATACANVAS_URL) errors.push("External request");
     });
     const go=async path=>{
-        const res=await p.goto(env.QUERYCANVAS_URL+path);
+        const res=await p.goto(env.DATACANVAS_URL+path);
         assert.equal(res.status(),200,path);
+        assert.match(await p.title(), /DATACanvas/, path);
+        assert.equal((await p.locator(".site-header .workspace-brand").textContent()).trim(), "DATACanvas", path);
     };
     for(const width of [1440,390]) {
         await p.setViewportSize({width,height:820});
@@ -37,10 +39,10 @@ test("Public pages fit the window and leave the app workspaces independent", {
     }
     await p.setViewportSize({width:1440,height:925});
     await go("/login?next=/business-intelligence/");
-    await p.fill("#username",env.QUERYCANVAS_PROCEDURE_TEST_USER);
-    await p.fill("#password",env.QUERYCANVAS_PROCEDURE_TEST_PASSWORD);
+    await p.fill("#username",env.DATACANVAS_PROCEDURE_TEST_USER);
+    await p.fill("#password",env.DATACANVAS_PROCEDURE_TEST_PASSWORD);
     await p.click(".auth-card button[type=submit]");
-    await p.waitForURL(env.QUERYCANVAS_URL+"/business-intelligence/",{waitUntil:"load"});
+    await p.waitForURL(env.DATACANVAS_URL+"/business-intelligence/",{waitUntil:"load"});
     await p.waitForSelector("#bi-app");
     assert.equal(await p.locator(".site-footer").count(),0);
     assert.equal((await p.locator(".site-header").boundingBox()).height,45);

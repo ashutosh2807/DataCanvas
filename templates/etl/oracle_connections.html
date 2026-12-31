@@ -1,7 +1,7 @@
 {% extends "organization/settings_base.html" %}
 {% load static %}
 
-{% block title %}Oracle connections · Settings · QueryCanvas{% endblock %}
+{% block title %}Oracle connections · Settings · DATACanvas{% endblock %}
 
 {% block settings_content %}
 <link rel="stylesheet" href="{% static 'oracle-connections.css' %}?v=3">
@@ -76,7 +76,7 @@
             <p class="oracle-error" role="alert">{{ delete_blocker }}</p>
             <div class="oracle-actions oracle-form-footer"><a class="button button-outline" href="{% url 'organization:oracle' %}">Back to connections</a></div>
             {% else %}
-            <p class="oracle-pane-note">Remove this connection and its stored credentials from QueryCanvas?</p>
+            <p class="oracle-pane-note">Remove this connection and its stored credentials from DATACanvas?</p>
             <form method="post" action="{% url 'organization:oracle' %}" class="oracle-actions oracle-form-footer">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="delete">

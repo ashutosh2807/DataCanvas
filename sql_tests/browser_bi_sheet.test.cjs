@@ -1,9 +1,10 @@
 // The workbook only needs its local partial, styles and offline formula engine.
+const env = require("./browser_env.cjs");
 const assert = require("node:assert/strict");
 const { readFile } = require("node:fs/promises");
 const { resolve } = require("node:path");
 const { test } = require("node:test");
-const { chromium } = require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
+const { chromium } = require(env.DATACANVAS_PLAYWRIGHT_MODULE || "playwright-core");
 
 const project = resolve(__dirname, "..");
 const data = [
@@ -14,7 +15,7 @@ const data = [
 ];
 
 async function workbook(t) {
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1024, height: 540 } });
     page.setDefaultTimeout(5000);

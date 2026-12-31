@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 264" width="1200" height="264" role="img" aria-labelledby="name desc">
-  <title id="name">QueryCanvas</title>
+  <title id="name">DATACanvas</title>
   <desc id="desc">Trace a report back to its SQL. The Delhi example connects a settled amount of 4,465 and a target of 4,500 to a difference of minus 35.</desc>
   <defs>
     <linearGradient id="surface" x1="0" y1="0" x2="1" y2="0.3">
@@ -31,7 +31,7 @@
         <rect x="43" y="28" width="12" height="12" rx="3.5" fill="#0c303f"/>
       </g>
     </g>
-    <text x="134" y="127" font-size="61" font-weight="700" letter-spacing="-2.6">Query<tspan fill="#79e8d1" font-weight="400">Canvas</tspan></text>
+    <text x="134" y="127" font-size="61" font-weight="700" letter-spacing="-2.6">DATA<tspan fill="#79e8d1" font-weight="400">Canvas</tspan></text>
     <text x="50" y="188" font-size="28" fill="#c9dcec">Trace a report back to its SQL.</text>
     <g fill="none" stroke-width="3">
       <path d="M779 77 H809 C852 77 836 132 875 132 H945" stroke="#79c5ff"/>

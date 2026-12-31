@@ -1,23 +1,24 @@
-// Run against an isolated QueryCanvas server with a fixture Oracle profile.
+// Run against an isolated DATACanvas server with a fixture Oracle profile.
+const env = require("./browser_env.cjs");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { mkdir, mkdtemp, rmdir, unlink, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { test } = require("node:test");
-const { chromium } = require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
+const { chromium } = require(env.DATACANVAS_PLAYWRIGHT_MODULE || "playwright-core");
 
-const app = process.env.QUERYCANVAS_URL || "http://127.0.0.1:8000";
-const user = process.env.QUERYCANVAS_PROCEDURE_TEST_USER;
-const password = process.env.QUERYCANVAS_PROCEDURE_TEST_PASSWORD;
-const profile = process.env.QUERYCANVAS_PROCEDURE_CATALOG_FIXTURE;
-const importFixture = process.env.QUERYCANVAS_DATA_DESK_IMPORT_FIXTURE;
+const app = env.DATACANVAS_URL || "http://127.0.0.1:8000";
+const user = env.DATACANVAS_PROCEDURE_TEST_USER;
+const password = env.DATACANVAS_PROCEDURE_TEST_PASSWORD;
+const profile = env.DATACANVAS_PROCEDURE_CATALOG_FIXTURE;
+const importFixture = env.DATACANVAS_DATA_DESK_IMPORT_FIXTURE;
 
 test("Data Desk uses the window edge and keeps each view usable at narrower widths", {
     skip: !(user && password) && "Set fixture account credentials",
     timeout: 35_000,
 }, async (t) => {
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
     page.setDefaultTimeout(8000);
@@ -78,7 +79,7 @@ test("Data Desk plans a batch, restores a saved workflow, and cancels a queued e
     skip: !(user && password && profile) && "Set fixture credentials and Oracle profile",
     timeout: 40_000,
 }, async (t) => {
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.setDefaultTimeout(8000);
@@ -148,7 +149,7 @@ test("Data Desk configures PKG_EXCEL object exports and deletes a finished job f
     skip: !(user && password && profile) && "Set fixture credentials and Oracle profile",
     timeout: 35_000,
 }, async (t) => {
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.setDefaultTimeout(8000);
@@ -247,7 +248,7 @@ test("Data Desk preserves a renamed batch query when updating Drive SQL with ter
     skip: !(user && password) && "Set fixture credentials",
     timeout: 35_000,
 }, async (t) => {
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.setDefaultTimeout(8000);
@@ -310,7 +311,7 @@ test("The saved two-bind range mode keeps its single-execution report-date optio
     skip: !(user && password && profile) && "Set fixture credentials and Oracle profile",
     timeout: 30_000,
 }, async (t) => {
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.setDefaultTimeout(8000);
@@ -359,7 +360,7 @@ test("From / To dates use a chosen daily bind, typed fixed binds, and a selectab
     skip: !(user && password && profile) && "Set fixture credentials and Oracle profile",
     timeout: 40_000,
 }, async (t) => {
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.setDefaultTimeout(8000);
@@ -475,7 +476,7 @@ test("Data Desk imports a SQL tree, retains its output paths, and removes querie
     await mkdir(archived, { recursive: true });
     await Promise.all([...files].map(([file, content]) => writeFile(file, content)));
 
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.setDefaultTimeout(8000);
@@ -544,7 +545,7 @@ test("wide import previews and mappings stay bounded and submit selections from 
     skip: !(user && password && profile && importFixture) && "Enable the isolated import fixture",
     timeout: 35_000,
 }, async (t) => {
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];
@@ -615,7 +616,7 @@ test("Data Desk previews a CSV, resets mappings for a new target, and queues the
     skip: !(user && password && profile && importFixture) && "Enable the isolated import fixture",
     timeout: 30_000,
 }, async (t) => {
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];

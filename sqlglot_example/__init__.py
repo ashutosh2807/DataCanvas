@@ -1,1 +1,1 @@
-"""SQLGlot-based Oracle lineage support for QueryCanvas."""
+"""SQLGlot-based Oracle lineage support for DATACanvas."""

@@ -1,12 +1,13 @@
 // Standalone workbook tests using synthetic datasets and the bundled engine.
+const env = require("./browser_env.cjs");
 const assert = require("node:assert/strict");
 const { readFile } = require("node:fs/promises");
 const { resolve } = require("node:path");
 const { test } = require("node:test");
-const { chromium } = require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
+const { chromium } = require(env.DATACANVAS_PLAYWRIGHT_MODULE || "playwright-core");
 
 async function workbook(t) {
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1440, height: 800 } });
     page.setDefaultTimeout(4000);
@@ -55,6 +56,62 @@ async function workbook(t) {
     };
     return { page, select, edit, name };
 }
+
+test("Clear formatting removes generated and manual styles without changing cells, formulas or links", async t => {
+    const { page, select } = await workbook(t);
+    await page.evaluate(() => {
+        window.bookFixture = { sheets: [{ name: "Detail", blocks: [{
+            title: "Nostro", anchor: "J9", id: "1", bindingId: "accounts",
+            data: [["No.", "Account", "Amount"], [1, "Main", 200], [2, "Branch", 300]],
+        }] }] };
+        BIBooks.load([["Day", "Amount"], ["Mon", 100]], {
+            cells: { L13: "=SUM(L11:L12)", K13: "Total" },
+            styles: { L13: { format: "currency", italic: true }, K13: { bold: true } },
+        }, true, () => window.changes++, bookFixture);
+    });
+    const snapshot = () => page.evaluate(() => BIBooks.all(true)[0]);
+    const original = await snapshot();
+    const bold = () => page.getByLabel("Bold", { exact: true }).getAttribute("aria-pressed");
+    await select("J10:L15");
+    assert.equal(await bold(), "true");
+    await page.click("#sheet-clear");
+    assert.equal(await bold(), "false");
+    const cleared = await snapshot();
+    assert.deepEqual(cleared.values, original.values);
+    assert.deepEqual(cleared.formulas, { L13: "=SUM(L11:L12)" });
+    assert.deepEqual(cleared.styles.J9, original.styles.J9);
+    for (const key of ["J10", "K10", "L10"]) {
+        assert.equal(cleared.styles[key].fill, undefined);
+        assert.equal(cleared.styles[key].bold, undefined);
+    }
+    assert.equal(cleared.styles.L13, undefined);
+    assert.equal(cleared.styles.K13, undefined);
+    assert.equal(await page.evaluate(() => BIBooks.bindings()[1].range), "J10:L12");
+    await page.click("#sheet-clear");
+    assert.equal(await page.evaluate(() => window.changes), 1);
+    await page.click("#sheet-undo");
+    assert.deepEqual(await snapshot(), original);
+    await page.click("#sheet-redo");
+    assert.deepEqual(await snapshot(), cleared);
+
+    await select("J9");
+    await page.click("#sheet-clear");
+    await page.getByLabel("Italic", { exact: true }).click();
+    await select("B1");
+    await page.click("#sheet-clear");
+    await page.evaluate(() => BIBooks.load([["Day", "Amount"], ["Tue", 250]],
+        BIBooks.state(), true, null, bookFixture));
+    await select("B1");
+    assert.equal(await bold(), "false");
+    await select("A1");
+    assert.equal(await bold(), "true");
+    const reloaded = await snapshot();
+    assert.equal(reloaded.styles.J9.italic, true);
+    assert.equal(reloaded.styles.J9.fill, undefined);
+    assert.equal(reloaded.styles.J10.fill, undefined);
+    assert.equal(reloaded.values[12][11], 500);
+    assert.equal(reloaded.values[1][1], 250);
+});
 
 test("Sheet summaries group and pivot source cells and recalculate after edits", async t => {
     const {page, edit} = await workbook(t);

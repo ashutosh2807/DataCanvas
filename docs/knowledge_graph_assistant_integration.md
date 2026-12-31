@@ -1,6 +1,6 @@
 # Integrating the Knowledge Graph and Report Assistant
 
-This guide turns QueryCanvas into a system that can explain data lineage, understand organization terminology, find approved reports, and produce authorized reports through the existing background workers.
+This guide turns DATACanvas into a system that can explain data lineage, understand organization terminology, find approved reports, and produce authorized reports through the existing background workers.
 
 ## How the pieces fit
 
@@ -14,12 +14,12 @@ flowchart LR
   R --> V[Preview and parameter checks]
   V --> W[Queued report worker]
   W --> O[Oracle]
-  W --> D[QueryCanvas Drive]
+  W --> D[DATACanvas Drive]
 ```
 
-The language model interprets questions and explains results. The server retrieves facts from QueryCanvas, validates access, and runs only an approved report definition. The model does not receive Oracle credentials or execute arbitrary generated SQL.
+The language model interprets questions and explains results. The server retrieves facts from DATACanvas, validates access, and runs only an approved report definition. The model does not receive Oracle credentials or execute arbitrary generated SQL.
 
-## What is already in QueryCanvas
+## What is already in DATACanvas
 
 - The graph scanner and viewer are in `oracle_procedure_map.py`, `procedure_map_views.py`, and `static/procedure-map-worker.js`. The map reads Oracle metadata, definitions, static PL/SQL statements, synonyms, and dependencies. It has per-user Oracle catalog snapshots.
 - Flow Manager records versions and run history through `etl.FlowRevision`, `etl.FlowRun`, `etl.FlowStepRun`, and `etl.FlowArtifact`.
@@ -37,7 +37,7 @@ Treat the database lineage as the first deliverable. Extend the existing scanner
 - Which tables and columns supply assigned values, predicates, joins, and calculations.
 - The writer, target, procedure or statement, source file, and source line.
 - Conditional branches and loop behavior that change which writes occur.
-- The last successful QueryCanvas flow runs that are known to populate the target.
+- The last successful DATACanvas flow runs that are known to populate the target.
 
 Keep separate labels for data movement, references, and mutation prerequisites. A foreign key is a reference. Existing target rows used by an update are not new source data. A DELETE filter reads rows but does not populate the table. A MERGE needs separate matched-update and unmatched-insert evidence.
 
@@ -82,7 +82,7 @@ Start with these records:
 
 | Record | Purpose |
 |---|---|
-| Graph object | Oracle or QueryCanvas object, identified by connection, owner, name, and type |
+| Graph object | Oracle or DATACanvas object, identified by connection, owner, name, and type |
 | Graph relationship | Read, write, view input, synonym target, foreign key, routine call, or workflow dependency |
 | Evidence | Source file and line, Oracle metadata, SQL definition, workflow revision, or manual explanation |
 | Business term | Approved label, definition, synonyms, and data owner |
@@ -94,7 +94,7 @@ Attach source, revision, connection, and schema details to evidence. Distinguish
 
 Store extracted graph data in shared, queryable Django records or a graph store with owner and section access rules. Retain the per-user catalog snapshots for the Workbench cache. Add a graph-scan version to indexed records so rescans can replace stale facts without mixing incompatible parser results.
 
-## Step 4: Index Oracle and QueryCanvas sources
+## Step 4: Index Oracle and DATACanvas sources
 
 Build a background indexing job that reads:
 

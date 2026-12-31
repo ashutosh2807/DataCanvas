@@ -13,7 +13,7 @@ from querycanvas.hashers import LegacyPBKDF2PasswordHasher
 
 
 class Command(BaseCommand):
-    help = "Import accounts and roles from the previous QueryCanvas users.json."
+    help = "Import accounts and roles from the previous DATACanvas users.json."
     requires_migrations_checks = True
 
     def add_arguments(self, parser):

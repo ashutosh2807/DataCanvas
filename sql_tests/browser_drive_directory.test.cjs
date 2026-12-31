@@ -1,13 +1,14 @@
-// Run against an isolated local QueryCanvas server. This creates test accounts.
+// Run against an isolated local DATACanvas server. This creates test accounts.
+const env = require("./browser_env.cjs");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { test } = require("node:test");
-const { chromium } = require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
+const { chromium } = require(env.DATACANVAS_PLAYWRIGHT_MODULE || "playwright-core");
 
-const app = process.env.QUERYCANVAS_URL || "http://127.0.0.1:8000";
+const app = env.DATACANVAS_URL || "http://127.0.0.1:8000";
 
 async function openDrive(t, route = "/drive/") {
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];
@@ -231,7 +232,7 @@ test("copy destination identifies folders with the same name", { timeout: 75000 
     await page.getByLabel("Actions for Report.sql").click();
     await page.getByRole("button", { name: "Copy to folder", exact: true }).click();
     const dialog = page.locator("#driveActionDialog");
-    await dialog.getByRole("button", { name: /Archive.*QueryCanvas/ }).waitFor({ timeout: 5000 });
+    await dialog.getByRole("button", { name: /Archive.*DATACanvas/ }).waitFor({ timeout: 5000 });
     await dialog.getByRole("button", { name: /Archive.*Workflow Designer/ }).click();
     const sent = page.waitForRequest((request) => request.url().endsWith("/drive/api/transfer/"));
     await dialog.getByRole("button", { name: "Copy here", exact: true }).click();
@@ -266,7 +267,7 @@ test("upload checks a multipart batch and leaves rejected files out of Drive", {
 });
 
 test("a clean multipart upload appears in Drive and opens a type-specific preview", {
-    timeout: 75000, skip: !process.env.QUERYCANVAS_TEST_SCANNER
+    timeout: 75000, skip: !env.DATACANVAS_TEST_SCANNER
 }, async (t) => {
     const page = await openDrive(t, "/drive/?upload=1");
     const dialog = page.locator("#driveActionDialog");
@@ -298,7 +299,7 @@ test("a clean multipart upload appears in Drive and opens a type-specific previe
 });
 
 test("Python preview preserves logical lines and Edit opens at the start of the source", {
-    timeout: 75000, skip: !process.env.QUERYCANVAS_TEST_SCANNER
+    timeout: 75000, skip: !env.DATACANVAS_TEST_SCANNER
 }, async (t) => {
     const page = await openDrive(t, "/drive/?upload=1");
     const dialog = page.locator("#driveActionDialog");
@@ -353,7 +354,7 @@ test("Python preview preserves logical lines and Edit opens at the start of the 
 });
 
 test("Drive pages through a PDF and presents CSV data in a table", {
-    timeout: 75000, skip: !process.env.QUERYCANVAS_TEST_SCANNER
+    timeout: 75000, skip: !env.DATACANVAS_TEST_SCANNER
 }, async (t) => {
     const page = await openDrive(t, "/drive/?upload=1");
     const pdfFixture = await page.context().browser().newPage();
@@ -508,7 +509,7 @@ test("Drive text edits preserve legacy carriage-return line endings", { timeout:
 });
 
 test("Drive text autosave follows the account's delay, editor focus, and window settings", {
-    timeout: 75000, skip: !process.env.QUERYCANVAS_TEST_SCANNER
+    timeout: 75000, skip: !env.DATACANVAS_TEST_SCANNER
 }, async (t) => {
     const page = await openDrive(t, "/drive/?upload=1");
     const dialog = page.locator("#driveActionDialog");
@@ -599,7 +600,7 @@ test("Delete handles one or more selected items and honors cancellation", { time
 });
 
 test("ZIP folder browsing navigates folder levels and filters their entries", {
-    timeout: 75000, skip: !process.env.QUERYCANVAS_TEST_SCANNER
+    timeout: 75000, skip: !env.DATACANVAS_TEST_SCANNER
 }, async (t) => {
     const page = await openDrive(t, "/drive/?upload=1");
     const zip = Buffer.from(
@@ -621,7 +622,7 @@ test("ZIP folder browsing navigates folder levels and filters their entries", {
 });
 
 test("uploads and query analysis show progress while a response is pending", {
-    timeout: 75000, skip: !process.env.QUERYCANVAS_TEST_SCANNER
+    timeout: 75000, skip: !env.DATACANVAS_TEST_SCANNER
 }, async (t) => {
     const page = await openDrive(t, "/drive/?upload=1");
     await page.locator("#driveTransferJobs").evaluate((container) => {
@@ -676,7 +677,7 @@ test("uploads and query analysis show progress while a response is pending", {
 });
 
 test("an upload stays active across folder navigation and recovers from a lost response", {
-    timeout: 75000, skip: !process.env.QUERYCANVAS_TEST_SCANNER
+    timeout: 75000, skip: !env.DATACANVAS_TEST_SCANNER
 }, async (t) => {
     const page = await openDrive(t);
     await createEntry(page, { name: "Reports", kind: "folder" });

@@ -915,7 +915,7 @@
                 "Several routines match these calls. Check the argument types at each source line before relying on a dependency."],
             ["limits", "Analysis limits", limits, [
                 limits.some(item => !isExternalImplementation(item))
-                    ? "The graph shows the tables found in reconstructed SQL. If names depend on runtime input, check the final SQL text in QueryCanvas." : "",
+                    ? "The graph shows the tables found in reconstructed SQL. If names depend on runtime input, check the final SQL text in DATACanvas." : "",
                 limits.some(isExternalImplementation)
                     ? "For Java or C calls, check the external implementation for database access." : "",
             ].filter(Boolean).join(" ")],

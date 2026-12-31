@@ -8,7 +8,7 @@
     const params = new URLSearchParams(window.location.search);
     const csrf = app.querySelector('[name="csrfmiddlewaretoken"]').value;
     const permissionLabels = { view: "View", edit: "Edit", download: "Download", delete: "Delete", delegate: "Share further" };
-    const sectionLabels = { drive: "Drive", query: "QueryCanvas", designer: "Workflow Designer", flow: "Flow Manager", bi: "Business Intelligence" };
+    const sectionLabels = { drive: "Drive", query: "DATACanvas", designer: "Workflow Designer", flow: "Flow Manager", bi: "Business Intelligence" };
     const nameFormat = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
     const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
     const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -332,7 +332,7 @@
         } else {
             button("Preview / details", () => openEntryDetails(entry), "preview", "◉");
             const openIn = editorURL(entry);
-            if (openIn) add(makeLink(entry.kind === "sql" ? "Open in QueryCanvas" : "Open in Designer", openIn), "↗");
+            if (openIn) add(makeLink(entry.kind === "sql" ? "Open in DATACanvas" : "Open in Designer", openIn), "↗");
             const procedure = procedureURL(entry);
             if (procedure) add(makeLink("Open in Procedure Workbench", procedure), "↗");
         }
@@ -837,7 +837,7 @@
             links.append(makeButton("Edit file", "button button-small", () => editEntry(entry)));
             links.append(previews.button("Version history", () => openVersionHistory(entry)));
         }
-        if (editor) links.append(makeLink(entry.kind === "sql" ? "Open in QueryCanvas" : "Open in Designer", editor, "button button-small"));
+        if (editor) links.append(makeLink(entry.kind === "sql" ? "Open in DATACanvas" : "Open in Designer", editor, "button button-small"));
         const procedure = procedureURL(entry);
         if (procedure) links.append(makeLink("Open in Procedure Workbench", procedure, "button button-small button-outline"));
         if (canDownload(entry)) links.append(makeLink("Download", new URL(itemEndpoint(entry.id, "download/"), api), "button button-outline button-small"));

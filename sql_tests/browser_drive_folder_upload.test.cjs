@@ -1,16 +1,17 @@
 // Run against an isolated local server with the upload scanner enabled.
+const env = require("./browser_env.cjs");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { mkdir, mkdtemp, rmdir, unlink, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { test } = require("node:test");
-const { chromium } = require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
+const { chromium } = require(env.DATACANVAS_PLAYWRIGHT_MODULE || "playwright-core");
 
-const app = process.env.QUERYCANVAS_URL || "http://127.0.0.1:8000";
+const app = env.DATACANVAS_URL || "http://127.0.0.1:8000";
 
 async function openDrive(t) {
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];
@@ -44,7 +45,7 @@ async function chooseFolder(page, path) {
 }
 
 test("Drive uploads a real local directory and preserves empty dropped folders", {
-    timeout: 75000, skip: !process.env.QUERYCANVAS_TEST_SCANNER
+    timeout: 75000, skip: !env.DATACANVAS_TEST_SCANNER
 }, async (t) => {
     const root = await mkdtemp(join(tmpdir(), "querycanvas-folder-upload-"));
     const project = join(root, "Plan fixture");
@@ -119,7 +120,7 @@ test("Drive uploads a real local directory and preserves empty dropped folders",
 });
 
 test("Drive uploads large mixed folders and retries the unfinished batch", {
-    timeout: 180000, skip: !process.env.QUERYCANVAS_TEST_SCANNER
+    timeout: 180000, skip: !env.DATACANVAS_TEST_SCANNER
 }, async (t) => {
     const root = await mkdtemp(join(tmpdir(), "querycanvas-folder-batches-"));
     const project = join(root, "Large upload fixture");

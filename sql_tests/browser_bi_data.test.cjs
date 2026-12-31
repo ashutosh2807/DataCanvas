@@ -1,11 +1,12 @@
 // Run against the isolated studio fixtures only.
+const env = require("./browser_env.cjs");
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const {join} = require("node:path");
-const {chromium} = require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
+const {chromium} = require(env.DATACANVAS_PLAYWRIGHT_MODULE || "playwright-core");
 
 test("Data source bindings and visual join keys",{
-    skip:!process.env.QUERYCANVAS_BI_STUDIO, timeout:90000
+    skip:!env.DATACANVAS_BI_STUDIO, timeout:90000
 },async t=>{
     const browser=await chromium.launch({channel:"chrome",headless:true});
     t.after(()=>browser.close());
@@ -19,9 +20,9 @@ test("Data source bindings and visual join keys",{
     const field=(table,name)=>p.locator(".bm-card").nth(table).locator(".bm-cols button").filter({hasText:name}).first();
     const group=name=>p.locator("#bi-field-list details").filter({hasText:name}).first();
     try {
-        await p.goto(process.env.QUERYCANVAS_URL+"/business-intelligence/");
-        await p.fill("#username",process.env.QUERYCANVAS_PROCEDURE_TEST_USER);
-        await p.fill("#password",process.env.QUERYCANVAS_PROCEDURE_TEST_PASSWORD);
+        await p.goto(env.DATACANVAS_URL+"/business-intelligence/");
+        await p.fill("#username",env.DATACANVAS_PROCEDURE_TEST_USER);
+        await p.fill("#password",env.DATACANVAS_PROCEDURE_TEST_PASSWORD);
         await click("form button[type=submit]");
         await p.locator("#bi-list button").filter({hasText:"Treasury operations"}).first().click();
         await p.waitForFunction(()=>document.getElementById("bi-name").value==="Treasury operations");

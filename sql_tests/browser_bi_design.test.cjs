@@ -1,11 +1,11 @@
 // Browser regression for the isolated BI fixture in run_bi_browser.py.
+const env = require("./browser_env.cjs");
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const {join}=require("node:path");
-const {chromium}=require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
-const env=process.env;
+const {chromium}=require(env.DATACANVAS_PLAYWRIGHT_MODULE || "playwright-core");
 test("Edit page text, insert, reorder, undo and save authored pages", {
-    skip: !env.QUERYCANVAS_PROCEDURE_TEST_USER, timeout:130000
+    skip: !env.DATACANVAS_PROCEDURE_TEST_USER, timeout:130000
 },async t=>{
     const browser=await chromium.launch({channel:"chrome",headless:true});
     t.after(()=>browser.close());
@@ -42,9 +42,9 @@ test("Edit page text, insert, reorder, undo and save authored pages", {
         assert.equal(await p.inputValue("#br-zoom"),"fit");
     };
     try {
-        await p.goto(env.QUERYCANVAS_URL+"/business-intelligence/");
-        await p.fill("#username",env.QUERYCANVAS_PROCEDURE_TEST_USER);
-        await p.fill("#password",env.QUERYCANVAS_PROCEDURE_TEST_PASSWORD);
+        await p.goto(env.DATACANVAS_URL+"/business-intelligence/");
+        await p.fill("#username",env.DATACANVAS_PROCEDURE_TEST_USER);
+        await p.fill("#password",env.DATACANVAS_PROCEDURE_TEST_PASSWORD);
         await p.click("form button[type=submit]");
         await ready();
         await p.fill("#bi-name","Regional review");
@@ -57,6 +57,47 @@ test("Edit page text, insert, reorder, undo and save authored pages", {
         await tab("design");
         await ready();
         await checkZoom();
+        // The document already contains the resolved report name. A read-only
+        // field must never draw a second placeholder when hovered or focused.
+        await p.hover("#bd-title");
+        assert.equal(await p.locator("#bd-title").evaluate(el=>getComputedStyle(el,"::placeholder").color),
+            "rgba(0, 0, 0, 0)");
+        await p.click("#bd-title");
+        await p.keyboard.press("Delete");
+        assert.ok(await p.isHidden("#bd-title"));
+        await p.click("#bd-undo");
+        await ready();
+        const firstObject=p.locator("#bd-area .bd-object").first();
+        const objectTop=()=>firstObject.evaluate(el=>el.getBoundingClientRect().top-
+            document.querySelector("#br-paper").getBoundingClientRect().top);
+        const originalTop=await objectTop();
+        await p.click("#bd-title");
+        await p.getByRole("button",{name:"Replace with centered text box",exact:true}).click();
+        await ready();
+        assert.ok(await p.isHidden("#bd-title"));
+        assert.ok(await p.isVisible("#bd-dateText"));
+        assert.ok(Math.abs(originalTop-await objectTop())<2);
+        const customTitle=p.locator('#bd-area .bd-object[aria-pressed="true"]');
+        assert.equal(await customTitle.getAttribute("data-kind"),"label");
+        assert.equal(await p.inputValue('#bd-fields [data-key="align"]'),"center");
+        assert.equal(await p.inputValue('#bd-fields [data-key="text"]'),"Regional review");
+        await p.fill('#bd-fields [data-key="size"]',"30");
+        await p.press('#bd-fields [data-key="size"]',"Tab");
+        await ready();
+        await shot("design-centered-text-box");
+        const titleHeight=()=>customTitle.evaluate(el=>parseFloat(el.style.height));
+        const small=await titleHeight();
+        await p.fill('#bd-fields [data-key="size"]',"48");
+        await p.press('#bd-fields [data-key="size"]',"Tab");
+        await ready();
+        assert.ok(await titleHeight()>small);
+        await p.click("#bd-undo");
+        assert.equal(await titleHeight(),small);
+        await p.click("#bd-undo");
+        await p.click("#bd-undo");
+        await ready();
+        assert.ok(await p.isVisible("#bd-title"));
+        assert.ok(!await p.isChecked("#br-freeHeader"));
         for (const [key,value] of [["title","Regional performance"],["subtitle","Revenue, cost and margin"],["footer","Finance team"]]) {
             await p.click("#bd-"+key);
             assert.equal(await p.locator("#bd-"+key).isEditable(),false);
@@ -77,6 +118,11 @@ test("Edit page text, insert, reorder, undo and save authored pages", {
         await p.click("#bh-header summary");
         await p.selectOption("#br-titleAlign","center");
         await ready();
+        const centered=await p.locator("#bd-title").evaluate(el=>{
+            const title=el.getBoundingClientRect(), page=document.querySelector("#br-paper").getBoundingClientRect();
+            return Math.abs(title.left+title.width/2-page.left-page.width/2);
+        });
+        assert.ok(centered<1);
         await shot("44-header-style");
         await p.click("#bh-date summary");
         await p.fill("#br-rangeText","From {from} to {to}");
@@ -113,6 +159,28 @@ test("Edit page text, insert, reorder, undo and save authored pages", {
         await p.click("#br-prev");
         await ready();
         assert.ok(await p.locator(".bd-object[data-kind=table]").count());
+        const pageTab=n=>p.locator('#bd-page-tabs button[data-page="'+n+'"]');
+        const frame=locator=>locator.evaluate(el=>[el.style.left,el.style.top,el.style.width,el.style.height]);
+        const sourceTable=p.locator(".bd-object[data-kind=table]").first();
+        const originalBounds=await frame(sourceTable);
+        const originalCount=await p.locator(".bd-object").count();
+        await p.selectOption("#br-zoom","125%");
+        await sourceTable.dragTo(pageTab(2));
+        await ready();
+        assert.equal(await p.inputValue("#br-index"),"2");
+        assert.equal(await p.locator(".bd-object").count(),3);
+        assert.deepEqual(await frame(sourceTable),originalBounds);
+        await p.click("#bd-undo");
+        assert.equal(await p.inputValue("#br-index"),"1");
+        assert.deepEqual(await frame(sourceTable),originalBounds);
+        await p.click("#bd-redo");
+        assert.equal(await p.inputValue("#br-index"),"2");
+        await pageTab(1).click();
+        assert.equal(await p.locator(".bd-object").count(),originalCount-1);
+        await p.click("#bd-undo");
+        await p.selectOption("#br-zoom","fit");
+        await ready();
+        assert.equal(await p.locator(".bd-object").count(),originalCount);
         await p.mouse.move(0,0);
         await shot("design-multiple-pages");
         await p.click("#bi-save");
@@ -121,7 +189,7 @@ test("Edit page text, insert, reorder, undo and save authored pages", {
         await p.click("#bi-audience summary");
         await p.selectOption("#bi-audience-item",{index:1});
         await p.selectOption("#bi-audience-mode","except");
-        await p.fill("#bi-audience-users",env.QUERYCANVAS_BI_READER);
+        await p.fill("#bi-audience-users",env.DATACANVAS_BI_READER);
         await p.click("#bi-audience-form button");
         await p.waitForFunction(()=>document.querySelector("#bi-audience-status").textContent.includes("updated"));
         await shot("43-table-access");
@@ -146,6 +214,7 @@ test("Edit page text, insert, reorder, undo and save authored pages", {
         await ready();
         assert.equal(await p.textContent("#br-pages"),"of 2");
         assert.equal(await p.isHidden("#bd-pages"),true);
+        assert.equal(await p.isHidden("#bd-page-strip"),true);
         await p.click("#br-next");
         await ready();
         assert.equal(await p.getAttribute("#br-preview","alt"),"Report page 2 of 2");
@@ -301,6 +370,24 @@ test("Edit page text, insert, reorder, undo and save authored pages", {
         assert.equal(await picked.count(),2);
         await p.click("#bd-undo");
         assert.equal(await p.inputValue("#br-index"),"2");
+        const targetTab=await pageTab(1).boundingBox();
+        const from=await manual.boundingBox();
+        await p.mouse.move(from.x+20,from.y+15);
+        await p.mouse.down();
+        await p.mouse.move(targetTab.x+16,targetTab.y+12,{steps:5});
+        assert.ok(await pageTab(1).evaluate(el=>el.classList.contains("bd-target")));
+        await p.keyboard.press("Escape");
+        await p.mouse.up();
+        assert.equal(await p.inputValue("#br-index"),"2");
+        assert.deepEqual(await lefts(),initialLefts);
+        await manual.dragTo(pageTab(1));
+        await ready();
+        assert.equal(await p.inputValue("#br-index"),"1");
+        assert.equal(await picked.count(),2);
+        assert.equal(await manual.getAttribute("aria-pressed"),"true");
+        await p.click("#bd-undo");
+        assert.equal(await p.inputValue("#br-index"),"2");
+        assert.deepEqual(await lefts(),initialLefts);
         await p.click("#bd-table-theme");
         assert.equal(await p.textContent("#bt-title"),"Format 2 selected tables");
         await p.click('.bt-gallery [aria-label="Blue Opal"]');

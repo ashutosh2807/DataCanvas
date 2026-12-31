@@ -1,9 +1,10 @@
 // Start Django first. Use the same Playwright settings as browser_phase1.test.cjs.
+const env = require("./browser_env.cjs");
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { chromium } = require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
+const { chromium } = require(env.DATACANVAS_PLAYWRIGHT_MODULE || "playwright-core");
 
-const app = process.env.QUERYCANVAS_URL || "http://127.0.0.1:8000";
+const app = env.DATACANVAS_URL || "http://127.0.0.1:8000";
 const size = 12000;
 const columns = 110;
 const last = size - 5;
@@ -32,7 +33,7 @@ async function storedBoard(page) {
 
 test("a 12,000-node board renders by viewport, edits, and reloads from browser storage", { timeout: 90000 }, async (t) => {
     const browser = await chromium.launch({
-        channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true
+        channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true
     });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });

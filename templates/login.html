@@ -1,6 +1,6 @@
 {% extends "public_base.html" %}
 
-{% block title %}Sign in · QueryCanvas{% endblock %}
+{% block title %}Sign in · DATACanvas{% endblock %}
 
 {% block content %}
 <section class="auth-shell">
@@ -21,7 +21,7 @@
         </div>
         <div class="auth-panel">
             <div class="auth-card">
-                <h1>Sign in to QueryCanvas</h1>
+                <h1>Sign in to DATACanvas</h1>
                 <form method="POST" action="{% url 'login' %}">
                     {% csrf_token %}
                     {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
@@ -34,7 +34,7 @@
                     {{ form.password.errors }}
                     <button class="button" type="submit">Sign in <span aria-hidden="true">→</span></button>
                 </form>
-                <p class="auth-alt">New to QueryCanvas? <a href="{% url 'register' %}">Create an account</a></p>
+                <p class="auth-alt">New to DATACanvas? <a href="{% url 'register' %}">Create an account</a></p>
             </div>
             <p class="auth-back"><a href="{% url 'home' %}">← Back to the overview</a></p>
         </div>

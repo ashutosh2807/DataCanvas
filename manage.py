@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Django's command-line entry point for QueryCanvas."""
+"""Django's command-line entry point for DATACanvas."""
 
 import os
 import sys

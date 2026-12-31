@@ -1,10 +1,11 @@
-// Run against an isolated local QueryCanvas server. This creates a test account.
+// Run against an isolated local DATACanvas server. This creates a test account.
+const env = require("./browser_env.cjs");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { test } = require("node:test");
-const { chromium } = require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
+const { chromium } = require(env.DATACANVAS_PLAYWRIGHT_MODULE || "playwright-core");
 
-const app = process.env.QUERYCANVAS_URL || "http://127.0.0.1:8000";
+const app = env.DATACANVAS_URL || "http://127.0.0.1:8000";
 
 async function createAccount(page) {
     const username = "editor-" + randomUUID().slice(0, 12);
@@ -47,7 +48,7 @@ async function findFile(page, name, location) {
 }
 
 test("Canvas embeds a Drive image and keeps it after the photo is replaced", { timeout: 45000 }, async t => {
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage();
     await createAccount(page);
@@ -87,7 +88,7 @@ test("Canvas embeds a Drive image and keeps it after the photo is replaced", { t
 });
 
 test("Drive offers recovery for missing text and saves a local copy as a new revision", { timeout: 35_000 }, async (t) => {
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage();
     await createAccount(page);
@@ -137,7 +138,7 @@ test("Drive offers recovery for missing text and saves a local copy as a new rev
 });
 
 test("SQL and workflow editors save to Drive and reopen in another browser session", { timeout: 75000 }, async (t) => {
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const errors = [];
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });

@@ -4412,7 +4412,7 @@
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
-        link.download = "querycanvas-board.json";
+        link.download = "datacanvas-board.json";
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
@@ -4629,7 +4629,7 @@
             .sort((a, b) => (activeGroupMeta.get(a.node.id)?.depth || 0) - (activeGroupMeta.get(b.node.id)?.depth || 0))
             .map(renderNode).join("");
         const nodeSvg = measured.filter(({ node }) => node.shape !== "frame").map(renderNode).join("");
-        const title = `QueryCanvas · ${isErView() ? "ER diagram" : isEditorView() ? (editorViewKind(activeView) === "er" ? "ER editor" : "Flow editor") : activeView === "custom" ? "Manual diagram" : "Query flow"}`;
+        const title = `DATACanvas · ${isErView() ? "ER diagram" : isEditorView() ? (editorViewKind(activeView) === "er" ? "ER editor" : "Flow editor") : activeView === "custom" ? "Manual diagram" : "Query flow"}`;
         const backdrop = transparent ? "" : `<rect width="100%" height="100%" fill="${background}"/><rect width="100%" height="100%" fill="url(#dots)"/>`;
         const shadows = '<filter id="nodeShadow-soft" x="-30%" y="-45%" width="160%" height="190%"><feDropShadow dx="1" dy="3" stdDeviation="4" flood-color="#141d2a" flood-opacity=".24"/></filter>'
             + '<filter id="nodeShadow-strong" x="-30%" y="-45%" width="160%" height="190%"><feDropShadow dx="2" dy="6" stdDeviation="8" flood-color="#141d2a" flood-opacity=".44"/></filter>';
@@ -4698,7 +4698,7 @@
         pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
         const bytes = new Uint8Array(pdf.length);
         for (let index = 0; index < pdf.length; index += 1) bytes[index] = pdf.charCodeAt(index) & 255;
-        downloadBlob(new Blob([bytes], { type: "application/pdf" }), "querycanvas-diagram.pdf");
+        downloadBlob(new Blob([bytes], { type: "application/pdf" }), "datacanvas-diagram.pdf");
     }
 
     async function downloadCurrentGraph() {
@@ -4736,7 +4736,7 @@
             } else {
                 const mime = format === "jpg" ? "image/jpeg" : "image/png";
                 const { blob } = await rasterizeSvg(svg, mime, 0.94, format === "png");
-                downloadBlob(blob, `querycanvas-${view}.${format === "jpg" ? "jpg" : "png"}`);
+                downloadBlob(blob, `datacanvas-${view}.${format === "jpg" ? "jpg" : "png"}`);
             }
         } catch (error) {
             window.alert(error.message || "The graph could not be downloaded.");
@@ -4824,7 +4824,7 @@
     function openDriveBoardFile(file) {
         let graph;
         try { graph = parseDiagramFile(file.content); } catch (error) {
-            if (error instanceof SyntaxError) throw new Error("This file does not contain a valid QueryCanvas diagram.");
+            if (error instanceof SyntaxError) throw new Error("This file does not contain a valid DATACanvas diagram.");
             throw error;
         }
         if (driveBoardDirty && !window.confirm("Open this file and discard the unsaved changes in the current diagram?")) return;

@@ -331,7 +331,7 @@ class ReportAPITests(TestCase):
              "formulas": {"A1": "=SUM('Day''s data'!$B$2:$B$3)", "C1": "=A1>30",
                           "A2": """=VLOOKUP("A",'Day''s data'!A2:B3,2,FALSE)""",
                           "B2": '=TRIM(" A ")', "C2": '=IF(C1,"","missing")'},
-             "styles": {"A1":{"bold":True}}},
+             "styles": {"A1":{"bold":True}, "B1":{"plain":True}, "C1":{"plain":True, "italic":True}}},
         ]
         request = dict(self.download, sheets=sheets, excelMode="formulas")
         self.share(download=False)
@@ -356,6 +356,10 @@ class ReportAPITests(TestCase):
                     self.assertEqual(cached, expected)
             self.assertTrue(book["Summary"]["A1"].font.bold)
             self.assertEqual(book["Summary"]["B1"].data_type,"s")
+            self.assertFalse(book["Summary"]["B1"].font.bold)
+            self.assertIsNone(book["Summary"]["B1"].fill.patternType)
+            self.assertTrue(book["Summary"]["C1"].font.italic)
+            self.assertIsNone(book["Summary"]["C1"].fill.patternType)
             book.close()
             results.close()
         self.post(self.client, self.export, dict(request, excelMode="raw"), 400)

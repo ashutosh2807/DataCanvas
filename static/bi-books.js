@@ -97,7 +97,7 @@
             if (!data.values.length) data.values = [[null]];
             const { styles } = grid.state(i);
             for (const [key, style] of Object.entries(defaults)) {
-                styles[key] = { ...style, ...styles[key] };
+                if (!styles[key]?.plain) styles[key] = { ...style, ...styles[key] };
             }
             return { name, ...data, styles };
         });

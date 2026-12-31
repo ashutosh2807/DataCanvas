@@ -1,5 +1,5 @@
 /* ============================================================================
-   QueryCanvas · Brand layer (v1)
+   DATACanvas · Brand layer (v1)
    Loads after style.css / workspace-shell.css and upgrades the visual system.
    Safe overlay: it only adds to the existing design tokens and classes, so the
    app's JavaScript hooks (IDs, classes, structure) keep working untouched.

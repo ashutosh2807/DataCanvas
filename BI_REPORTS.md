@@ -1,4 +1,4 @@
-# BI Reports
+# DATACanvas BI Reports
 
 Open **Applications → Business Intelligence**. Use the buttons at the lower right to move between **Data → Workbook → Design → Preview**. Saved reports open on the printed page if the recipient has access. Design is available while editing a report or personal view.
 
@@ -25,6 +25,18 @@ Open **Design → Layouts** to browse the [layout gallery](bi-samples/63-report-
 ## Select, edit and format
 
 Click once to select a frame, cell or page heading. Double-click a text box or heading to type. Double-click a manual table cell to edit its value. Double-click a linked table cell to format it. Change the linked data in **Workbook**. Right-click a frame or cell to [open Properties for that selection](bi-samples/53-table-properties.png). Right-click a page heading to open its page settings.
+
+### Customize a title and move items between pages
+
+1. **Make a title for just this page.** Select the title and choose **Replace with centered text box** in Properties. This hides the fixed title on all pages and puts an editable copy on the current design page. The date stays in place. Double-click the text box to type, drag its frame to reposition it and choose a font size from 6 to 48 pt in **Appearance**. You can also enable **Allow objects in the header** under **Page layout** to place your own objects there.
+2. **Keep a common title instead.** Under **Header & footer → Title, colors & alignment**, choose **Center** and set **Title (pt)**. The title stays centered between the margins even with a date on the right. To hide it everywhere, select the fixed title and press **Delete**. The report keeps its name in the library.
+3. **Move a table to page 2.** Click **Add page**, then return to **Page 1**. Drag the table's frame onto the **Page 2** tab and release when the tab highlights. The object keeps its position and workbook link. You can move several selected objects together, use **Move to page** in Properties, press **Esc** to cancel a drag or choose **Undo** after a move.
+
+| [Movable title](bi-samples/design-centered-text-box.png) | [Page tabs](bi-samples/design-multiple-pages.png) |
+| --- | --- |
+| ![Centered text box selected with the font size set to 30 points](bi-samples/design-centered-text-box.png) | ![A two-page report with the first table selected](bi-samples/design-multiple-pages.png) |
+
+**Clear formatting in Workbook.** Select the cells, then choose **Tx** on the Home ribbon. It removes manual styles and generated table colors, including the first row. Values, formulas and data links stay intact. Use **Undo** to restore the formatting. Both Excel download modes respect cleared styles.
 
 ### Work with several items
 
@@ -127,18 +139,18 @@ The default SQL result comes from the saved report. Applying another SQL value r
 ### Workspace controls
 
 - **Data** has a [column profile and batch search](bi-samples/22-studio-data.png) and [column transformations](bi-samples/25-studio-columns.png). Header sorting and row search only change the current preview. Use dataset filters or a report parameter for published filters.
-- **Workbook** includes [Home](bi-samples/21-studio-workbook.png), [Formulas](bi-samples/26-studio-formulas.png), [Data](bi-samples/27-studio-tables.png) and View. Use Ctrl+F1 to fold the ribbon. Compare [the last batch](bi-samples/23-studio-ledger.png) with [its last printed page](bi-samples/24-studio-last-page.png).
+- **Workbook** includes [Home](docs/walkthrough/workbook.png), [Formulas](bi-samples/26-studio-formulas.png), [Data](bi-samples/27-studio-tables.png) and View. Use Ctrl+F1 to fold the ribbon. Compare [the last batch](bi-samples/23-studio-ledger.png) with [its last printed page](bi-samples/24-studio-last-page.png).
 - **Design** includes a [ruler, snap and properties pane](bi-samples/28-studio-designer.png). Toggle Properties for space on a [laptop](bi-samples/30-studio-laptop.png). Undo and redo remain available after returning from [Preview](bi-samples/29-studio-preview.png). Focus mode hides navigation until you press Escape.
 
-### More examples
+### Earlier walkthrough screenshots
+
+These examples show earlier versions of the workspace. Use the controls above for the current DATACanvas interface.
 
 [Text box](bi-samples/16-text-box.png) · [Shapes](bi-samples/17-shape.png) · [Design tools](bi-samples/12-report-designer.png) · [Table and header](bi-samples/13-table-and-header.png) · [Image settings](bi-samples/14-image.png) · [Preview](bi-samples/15-report-preview.png) · [PDF](bi-samples/Treasury-layout.pdf) · [JPEG](bi-samples/Treasury-layout.jpg)
 
 [Excel choices](bi-samples/11-excel-options.png) · [Formulas](bi-samples/Treasury-formulas.xlsx) · [Values only](bi-samples/Treasury-values.xlsx) · [Pivot example](bi-samples/Branch-pivot.xlsx)
 
 The samples use fictional data. The default treasury example has three tables. The design screenshots show how you can customize that example. Replace the illustrative link before publishing.
-
-### Earlier walkthrough screenshots
 
 [Dataset library](bi-samples/01-data.png) · [Column cleaning](bi-samples/01-clean.png) · [Workbook](bi-samples/02-workbook.png) · [Page layout](bi-samples/03-designer.png) · [Report preview](bi-samples/04-report.png) · [Sample PDF](bi-samples/Treasury-report.pdf)
 
@@ -304,6 +316,7 @@ Install Playwright Core for Node.js and Chrome. From the project root in the act
 ```powershell
 python -m sql_tests.run_bi_browser
 python -m sql_tests.run_bi_browser --shell
+python -m sql_tests.run_bi_browser --design
 python -m sql_tests.run_bi_browser --charts
 python -m sql_tests.run_bi_browser --layouts --screenshots "$env:TEMP/bi-layouts"
 python -m sql_tests.run_bi_browser --studio --screenshots "$env:TEMP/bi-screenshots"

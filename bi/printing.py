@@ -70,7 +70,7 @@ def template(settings, *, assets=None):
     for key in ("headerVisible", "footerVisible", "dateVisible", "pageNumbers"):
         if type(settings.get(key, True)) is not bool:
             raise ValidationError("Choose which page elements to display.")
-    for key, lo, hi in (("headerSize", 12, 24), ("footerSize", 7, 12)):
+    for key, lo, hi in (("headerSize", 6, 48), ("footerSize", 7, 12)):
         if type(settings.get(key, lo)) is not int or not lo <= settings.get(key, lo) <= hi:
             raise ValidationError("Check the header and footer font sizes.")
     for key in ("title", "subtitle", "footer", "accent", "paper", "orientation"):
@@ -319,12 +319,16 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
     output = BytesIO()
     pdf = Canvas(output, pagesize=paper, pageCompression=1)
     pdf.setTitle(tokens(title))
-    pdf.setAuthor("QueryCanvas")
+    pdf.setAuthor("DATACanvas")
     size = {"compact": 8, "normal": 9.5, "large": 11}.get(str(settings.get("density")), 9.5)
     header = settings.get("headerVisible", True)
     footer = settings.get("footerVisible", True)
-    header_size = max(page_style.get("headerHeight", 54), 70 if subtitle else 54)
-    content_top = header_top - (header_size if header else 0)
+    # Keep these dimensions in sync with pageGeometry in bi-designer.js.
+    title_pt = settings.get("headerSize", 19)
+    title_extra = max(0, title_pt - 24) if page_style.get("titleVisible", True) else 0
+    header_size = max(page_style.get("headerHeight", 54), (70 if subtitle else 54) + title_extra)
+    free_header = settings.get("layout") == "design" and page_style.get("freeHeader", False)
+    content_top = header_top - (header_size if header and not free_header else 0)
     floor_y = footer_base + (page_style.get("footerHeight", 40) if footer or limited else 16)
 
     def fonts(spec):
@@ -409,8 +413,14 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
             show_date = settings.get("dateVisible", True)
             reserve = page_style.get("dateWidth", 98) if show_date else 0
             if page_style.get("titleVisible", True):
-                text(tokens(title), pad, header_top-30, usable-reserve, band_font("title"),
-                     settings.get("headerSize", 19), page_style.get("titleColor", ink), align=page_style.get("titleAlign", "left"),
+                align = page_style.get("titleAlign", "left")
+                # Balance the date column on the left to keep the title on the
+                # printable centreline, even when the date is shown.
+                if align == "center":
+                    reserve = min(reserve, (usable - 96) / 2)
+                inset = reserve if align == "center" else 0
+                text(tokens(title), pad+inset, header_top-30-title_extra, usable-reserve-inset, band_font("title"),
+                     title_pt, page_style.get("titleColor", ink), align=align,
                      underline=page_style.get("titleUnderline"))
             if show_date:
                 pattern = page_style.get("dateFormat", "auto")
@@ -419,7 +429,7 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
                 text(date_text, pad+usable-reserve+2, header_top-28, reserve-2, band_font("date"),
                      page_style.get("dateSize", 9), page_style.get("dateColor", muted), True, underline=page_style.get("dateUnderline"))
             if subtitle:
-                text(tokens(subtitle), pad, header_top-48, usable, band_font("subtitle"), page_style.get("subtitleSize", 10),
+                text(tokens(subtitle), pad, header_top-48-title_extra, usable, band_font("subtitle"), page_style.get("subtitleSize", 10),
                      page_style.get("subtitleColor", muted), align=page_style.get("subtitleAlign", "left"),
                      underline=page_style.get("subtitleUnderline"))
         if limited:

@@ -1,4 +1,4 @@
-"""Django settings for QueryCanvas."""
+"""Django settings for DATACanvas."""
 
 import os
 import secrets
@@ -18,7 +18,7 @@ DEBUG = os.environ.get("DEBUG", "false").strip().lower() in {"1", "true", "yes",
 SECRET_KEY = os.environ.get("SECRET_KEY")
 if not SECRET_KEY:
     if not DEBUG:
-        raise ImproperlyConfigured("Set SECRET_KEY in the environment before starting QueryCanvas.")
+        raise ImproperlyConfigured("Set SECRET_KEY in the environment before starting DATACanvas.")
     SECRET_KEY = secrets.token_urlsafe(48)
 
 ALLOWED_HOSTS = [
@@ -86,7 +86,7 @@ def database_settings():
     parsed = urlparse(database_url)
     if parsed.scheme != "sqlite":
         raise ImproperlyConfigured(
-            "QueryCanvas expects a SQLite DATABASE_URL. Configure a Django database backend "
+            "DATACanvas expects a SQLite DATABASE_URL. Configure a Django database backend "
             "before using another database scheme."
         )
 

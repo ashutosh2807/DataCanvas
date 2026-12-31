@@ -10,6 +10,7 @@
     const shapes = {rect:"Rectangle", rounded:"Rounded rectangle", ellipse:"Ellipse", triangle:"Triangle",
         diamond:"Diamond", hexagon:"Hexagon", arrow:"Right arrow"};
     const area = $("area"), fields = $("fields");
+    const strip=$("page-strip"), tabs=$("page-tabs"), tip=$("page-tip"), moveHint=tip.textContent;
     const clamp = (v,a,b) => Math.min(b,Math.max(a,v));
     const active = () => !area.hidden;
     let settings, change, selected, past=[], future=[], drag=null, current=1;
@@ -212,6 +213,10 @@
             origin.dispatchEvent(new Event("input",{bubbles:true}));
         };
         input.onkeydown=e=>{
+            if(key==="title" && input.readOnly && (e.key==="Delete" || e.key==="Backspace")) {
+                e.preventDefault();
+                return hideTitle();
+            }
             if(input.readOnly && (e.key==="F2" || e.key==="Enter") && !e.ctrlKey && !e.metaKey) {
                 e.preventDefault();
                 return input.ondblclick();
@@ -219,19 +224,25 @@
             if(e.key==="Enter" || e.key==="Escape") input.blur();
         };
     }
-    function page(options, edited=false) {
-        if(edited) remember();
-        settings=options;
+    function pageGeometry(options) {
         let [w,h]=({A4:[595.28,841.89], A3:[841.89,1190.55], Letter:[612,792]})[options.paper] || [595.28,841.89];
         if(options.orientation==="landscape") [w,h]=[h,w];
-        paper.style.aspectRatio=w+"/"+h;
-        const pct=(v,max)=>100*v/max+"%";
-        const style=settings.heading || {};
+        const style=options.heading || {};
         const left=style.marginLeft||36, rightGap=style.marginRight||36;
         const topMargin=style.marginTop||36, bottomMargin=style.marginBottom||20;
         const header=options.headerVisible!==false, footer=options.footerVisible!==false;
-        const headerSpace=header ? Math.max(style.headerHeight||54,options.subtitle ? 70 : 54) : 0;
+        const titleExtra=style.titleVisible===false ? 0 : Math.max(0,(options.headerSize||19)-24);
+        const headerSpace=header && !style.freeHeader ? Math.max(style.headerHeight||54,(options.subtitle ? 70 : 54)+titleExtra) : 0;
         const footerSpace=footer || BIBooks.limited() ? style.footerHeight||40 : 16;
+        return {w,h,style,left,rightGap,topMargin,bottomMargin,header,footer,headerSpace,footerSpace,titleExtra};
+    }
+    function page(options, edited=false) {
+        if(edited) remember();
+        settings=options;
+        const {w,h,style,left,rightGap,topMargin,bottomMargin,header,footer,headerSpace,footerSpace,titleExtra}=pageGeometry(options);
+        paper.style.aspectRatio=w+"/"+h;
+        paper.classList.toggle("bd-free-header",!!style.freeHeader);
+        const pct=(v,max)=>100*v/max+"%";
         area.style.inset=[pct(topMargin+headerSpace,h),pct(rightGap,w),pct(bottomMargin+footerSpace,h),pct(left,w)].join(" ");
         $("scale").style.insetInline=pct(left,w)+" "+pct(rightGap,w);
         for(const [edge,show,y] of [["header",header,topMargin],["footer",footer,h-bottomMargin-24]]) {
@@ -241,31 +252,101 @@
         }
         // Match the PDF header baselines. Empty subtitle space stays available
         // to click, and the paper adjusts as soon as a subtitle is entered.
-        function band(key, top, height, size, reserve, visible, align, bold=false, right=false) {
+        function band(key, top, height, size, reserve, visible, align, bold=false, right=false, inset=0) {
             const input=$(key);
             input.hidden=!visible;
             const value=(right ? style[key] : settings[key]) || "";
             if(input.value!==value) input.value=value;
             const family=top>h/2 ? style.footerFont : style.headerFont;
             const part=key.replace("Text","");
-            Object.assign(input.style,{top:pct(top,h),left:pct(right?w-rightGap-reserve:left,w),
-                width:pct(right?reserve:w-left-rightGap-reserve,w),textAlign:align||"left",
+            Object.assign(input.style,{top:pct(top,h),left:pct(right?w-rightGap-reserve:left+inset,w),
+                width:pct(right?reserve:w-left-rightGap-reserve-inset,w),textAlign:align||"left",
                 fontWeight:(style[part+"Bold"]??bold)?"bold":"normal",fontStyle:style[part+"Italic"]?"italic":"normal",
                 textDecoration:style[part+"Underline"]?"underline":"none",
                 fontFamily:family==="serif"?"serif":family==="mono"?"monospace":"Arial,sans-serif",
                 height:pct(height,h), fontSize:"max(11px,"+(100*size/w)+"cqw)"});
         }
-        const dateWidth=settings.dateVisible===false ? 0 : style.dateWidth||98;
+        const center=style.titleAlign==="center" && style.titleVisible!==false;
+        const dateWidth=settings.dateVisible===false ? 0 : Math.min(style.dateWidth||98,center?(w-left-rightGap-96)/2:Infinity);
         const pageWidth=settings.pageNumbers===false ? 0 : style.pageWidth||80;
-        band("title",topMargin+4,31,settings.headerSize||19,dateWidth,header && style.titleVisible!==false,style.titleAlign,style.titleBold!==false);
+        band("title",topMargin+4,31+titleExtra,settings.headerSize||19,dateWidth,header && style.titleVisible!==false,style.titleAlign,style.titleBold!==false,false,center?dateWidth:0);
         band("dateText",topMargin+4,31,style.dateSize||9,dateWidth,header && dateWidth,"right",false,true);
-        band("subtitle",topMargin+35,18,style.subtitleSize||10,0,header,style.subtitleAlign);
+        band("subtitle",topMargin+35+titleExtra,18,style.subtitleSize||10,0,header,style.subtitleAlign);
         band("footer",h-bottomMargin-24,26,settings.footerSize||8,pageWidth,footer && style.footerTextVisible!==false,style.footerAlign,style.footerBold);
         band("pageText",h-bottomMargin-24,26,settings.footerSize||8,pageWidth,footer && pageWidth,"right",true,true);
+        $("title-box").disabled=!header || style.titleVisible===false;
     }
+    function hideTitle() {
+        if(report("titleVisible").checked) report("titleVisible").click();
+        select(-1);
+        focusSelection();
+    }
+    // Grow a label when increasing its type size, without shrinking a frame
+    // the author has already positioned. Measure in page points, not zoomed pixels.
+    function fitLabelHeight(item,includeHeader=false) {
+        const {w,h,left,rightGap,topMargin,bottomMargin,headerSpace,footerSpace}=pageGeometry(settings);
+        const depth=h-topMargin-bottomMargin-(includeHeader?0:headerSpace)-footerSpace;
+        const inset=2*((item.padding||0)+(item.strokeWidth||0));
+        const width=(w-left-rightGap)*item.w/1000-inset;
+        const pt=item.size||12;
+        const ctx=document.createElement("canvas").getContext("2d");
+        const family=({mono:"Courier New",serif:"Times New Roman"})[item.font]||"Arial";
+        ctx.font=(item.italic?"italic ":"")+(item.bold?"bold ":"")+pt+"px "+family;
+        let lines=0;
+        for(const paragraph of (item.text||"").split(/\r?\n/)) {
+            lines++;
+            if(!item.wrap || width<=0) continue;
+            let line="";
+            for(const word of paragraph.trim().split(/\s+/)) {
+                const next=line?line+" "+word:word;
+                if(line && ctx.measureText(next).width>width) {
+                    lines++;
+                    line=word;
+                } else line=next;
+            }
+        }
+        const needed=Math.ceil(1000*(inset+(pt+2)*lines)/depth);
+        item.h=Math.min(1000-item.y,Math.max(item.h,needed));
+    }
+    function replaceTitle() {
+        if(!active() || $("title-box").disabled) return;
+        propertiesPane(true);
+        if(settings.items.length>=480 || settings.items.filter(onPage).length>=48) {
+            $("hint").textContent="Remove an object before adding a text box. The existing title is unchanged.";
+            $("hint").scrollIntoView({block:"nearest"});
+            return;
+        }
+        const {w,h,style,left,rightGap,topMargin,bottomMargin,headerSpace,footerSpace}=pageGeometry(settings);
+        const depth=h-topMargin-bottomMargin-footerSpace, span=w-left-rightGap;
+        const dateSpace=settings.dateVisible===false ? 0 : Math.min(style.dateWidth||98,(span-96)/2);
+        const inset=Math.round(1000*dateSpace/span), size=settings.headerSize||19;
+        const text=settings.title || document.getElementById("bi-name").value || "Report title";
+        const box={kind:"label",...textStyles().title,text,page:current,repeat:true,size,align:"center",valign:"middle",
+            font:style.headerFont||"sans",bold:style.titleBold!==false,italic:!!style.titleItalic,
+            underline:!!style.titleUnderline,color:style.titleColor||"#182934",
+            x:inset,w:1000-2*inset,y:Math.round(4000/depth),h:Math.ceil(1000*Math.max(31,size+6)/depth)};
+        fitLabelHeight(box,true);
+        remember();
+        // Opening the header to freely placed objects changes the origin of
+        // the design canvas. Preserve the printed positions on every page.
+        const items=settings.items.map(item=>{
+            if(!headerSpace) return item;
+            const y=Math.round(item.y+(1000-item.y)*headerSpace/depth);
+            const height=Math.max(2,Math.ceil(item.h*(depth-headerSpace)/depth));
+            return {...item,y:Math.min(y,1000-height),h:height};
+        });
+        selected=anchor=items.push(box)-1;
+        group=null;
+        collapsed.delete("Appearance");
+        page({...settings,items,heading:{...style,titleVisible:false,freeHeader:true}});
+        commit(true,true);
+        focusSelection();
+    }
+    $("title-box").onclick=replaceTitle;
     function close(reset=false) {
         cancelPainter();
-        drag=null;
+        if(drag) finishDrag(null,true);
+        strip.hidden=true;
         group=null;
         anchor=-1;
         for(const target of [area,$("tools"),$("side"),$("properties"),$("scale"),$("pages"),$("page-text")]) target.hidden=true;
@@ -274,7 +355,8 @@
         fields.replaceChildren();
         $("list").replaceChildren();
         paper.style.aspectRatio="";
-        paper.classList.remove("bd-open");
+        paper.classList.remove("bd-open","bd-free-header");
+        $("title-options").hidden=true;
         draw.setAttribute("aria-pressed","false");
         draw.querySelector("span").textContent="Design report";
         settings=change=null;
@@ -320,6 +402,7 @@
     function start(options,onChange) {
         if (active()) return;
         const existing=options.layout==="design";
+        $("title-options").hidden=false;
         const items = structuredClone(existing ? options.items || [] : initial(options));
         for(const target of [area,$("tools"),$("properties"),$("pages"),$("page-text")]) target.hidden=false;
         report("page-label").textContent="Design page";
@@ -366,9 +449,12 @@
         selected=step.selected;
         group=step.group;
         anchor=step.anchor;
+        const switched=current!==step.current;
+        if(switched) report("preview").hidden=true;
         current=step.current;
         page(step.layout);
-        commit();
+        commit(true,switched);
+        if(switched) selectedNode()?.scrollIntoView({block:"nearest",inline:"nearest"});
     }
     function commit(rebuild=true, immediate=false) {
         if(rebuild) paint();
@@ -399,6 +485,46 @@
         report("next").disabled=$("page-right").disabled=current===settings.pageCount;
         $("add-page").disabled=settings.pageCount>=100;
         $("remove-page").disabled=settings.pageCount===1;
+        strip.hidden=settings.pageCount===1;
+        if(strip.hidden) return;
+        if(tabs.childElementCount!==settings.pageCount) {
+            tabs.replaceChildren();
+            for(let i=1;i<=settings.pageCount;i++) {
+                const button=document.createElement("button");
+                button.type="button";
+                button.textContent="Page "+i;
+                button.dataset.page=i;
+                button.title="Open page "+i+" or drop objects here to keep their positions";
+                button.onclick=()=>{ if(current!==i && !drag) goTo(i); };
+                tabs.append(button);
+            }
+        }
+        tabs.querySelector("[aria-current]")?.removeAttribute("aria-current");
+        const tab=tabs.children[current-1];
+        tab.setAttribute("aria-current","page");
+        tab.scrollIntoView({block:"nearest",inline:"nearest"});
+        tip.textContent=moveHint;
+    }
+    function fitsPage(items) {
+        return items.length<=48 && items.filter(o=>o.kind==="table" || o.kind==="bar").length<=24;
+    }
+    function canMoveTo(number,objects) {
+        return fitsPage(settings.items.filter(o=>(o.page||1)===number).concat(objects));
+    }
+    // Both the page tabs and the properties menu move the selection in one
+    // step. Page coordinates stay relative to the printable area at any zoom.
+    function moveSelection(number,before) {
+        const objects=indices().map(i=>settings.items[i]);
+        if(number===current || !canMoveTo(number,objects)) return false;
+        remember(before);
+        current=number;
+        anchor=selected;
+        for(const object of objects) object.page=number;
+        report("preview").hidden=true;
+        commit(true,true);
+        focusSelection();
+        selectedNode().scrollIntoView({block:"nearest",inline:"nearest"});
+        return true;
     }
     function goTo(number, edited=false) {
         dismissOverlays();
@@ -623,6 +749,7 @@
         if(e.target===area && !drag) { select(-1); focusSelection(); }
     };
     document.addEventListener("keydown",e=>{
+        if(drag && e.key==="Escape") { e.preventDefault(); return finishDrag(null,true); }
         if(active() && brush && e.key==="Escape") { cancelPainter(); buttons(); return; }
         if(!active() || !chosen() || drag || e.defaultPrevented || e.repeat || e.ctrlKey || e.altKey || e.metaKey ||
             !["Delete","Backspace","Escape"].includes(e.key) || document.querySelector("dialog[open]")) return;
@@ -746,6 +873,36 @@
         drag={id:e.pointerId, x:e.clientX, y:e.clientY, box:area.getBoundingClientRect(),
             grouped,resize:e.target.dataset.edge, node, original:{...chosen()}, before:snapshot()};
     }
+    function pageUnderPointer(target) {
+        // The moving frame captures pointer events, so e.target is always the
+        // frame, even when the pointer is over a tab or a navigation arrow.
+        if(target?.closest("#br-prev:enabled")) return current-1;
+        if(target?.closest("#br-next:enabled")) return current+1;
+        return Number(target?.closest("#bd-page-tabs button")?.dataset.page) || 0;
+    }
+    function highlightPage(e) {
+        clearTimeout(drag.scrollTimer);
+        const target=e && document.elementFromPoint(e.clientX,e.clientY);
+        const number=pageUnderPointer(target);
+        // Expose distant destinations by holding at either end of a long strip.
+        if(number && tabs.contains(target) && tabs.scrollWidth>tabs.clientWidth) {
+            const edge=tabs.getBoundingClientRect();
+            const step=e.clientX<edge.left+16?-60:e.clientX>edge.right-16?60:0;
+            if(step) drag.scrollTimer=setTimeout(()=>{
+                const old=tabs.scrollLeft;
+                tabs.scrollLeft+=step;
+                if(tabs.scrollLeft!==old) highlightPage(e);
+            },180);
+        }
+        if(number===(drag.target||0)) return;
+        if(drag.target) tabs.children[drag.target-1].classList.remove("bd-target","bd-full");
+        drag.target=number;
+        tip.textContent=moveHint;
+        if(!number || number===current) return;
+        const valid=canMoveTo(number,indices().map(i=>settings.items[i]));
+        tabs.children[number-1].classList.add(valid?"bd-target":"bd-full");
+        tip.textContent=valid?"Release to move to page "+number:"Page "+number+" has no room for this selection.";
+    }
     area.onpointermove=e=>{
         if(!drag || e.pointerId!==drag.id) return;
         const {original:a,resize,box,node}=drag;
@@ -754,6 +911,7 @@
         const dx=(e.clientX-drag.x)*1000/box.width;
         const dy=(e.clientY-drag.y)*1000/box.height;
         if(!node.classList.contains("moving") && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<3) return;
+        if(!resize && !strip.hidden) highlightPage(e);
         if(drag.grouped) {
             node.classList.add("moving");
             translate(drag.before,snap(dx),snap(dy));
@@ -781,29 +939,45 @@
         place(node,item);
         for(const key of ["x","y","w","h"]) $("coord-"+key).value=item[key]/10;
     };
-    area.onlostpointercapture=e=>{
-        if(!drag || drag.id!==e.pointerId) return;
-        const {node,original,before,grouped}=drag;
+    function finishDrag(e,cancelled=false) {
+        if(!drag || (e && drag.id!==e.pointerId)) return;
+        const {node,original,before,grouped,resize}=drag;
+        const moved=node.classList.contains("moving");
+        const transfer=moved && !cancelled && !resize && !strip.hidden;
+        const target=transfer?document.elementFromPoint(e.clientX,e.clientY):null;
+        highlightPage(null);
         drag=null;
-        if(grouped && !node.classList.contains("moving")) {
+        node.classList.remove("moving");
+        if(cancelled || (transfer && !report("stage").contains(target))) {
+            // Never commit the transient drag position at the page edge. An
+            // invalid drop or Escape restores all frames without an undo step.
+            for(const i of indices()) Object.assign(settings.items[i],before.layout.items[i]);
+            const number=pageUnderPointer(target);
+            if(number && moveSelection(number,before)) return;
+            paint();
+            focusSelection();
+            if(number && number!==current) tip.textContent="Page "+number+" is full. The selection stayed on page "+current+".";
+            return;
+        }
+        if(grouped && !moved) {
             select(selected);
             selectCell(node,e);
             return;
         }
-        node.classList.remove("moving");
         if(["x","y","w","h"].some(k=>chosen()[k]!==original[k])) {
             remember(before);
             commit(false);
         }
-    };
+    }
+    area.onpointerup=e=>finishDrag(e);
+    area.onpointercancel=area.onlostpointercapture=e=>finishDrag(e,true);
     function insert(item) {
         return insertMany([item]);
     }
     function insertMany(additions) {
         propertiesPane(true);
         const local=settings.items.filter(onPage);
-        if(settings.items.length+additions.length>480 || local.length+additions.length>48 ||
-            local.concat(additions).filter(i=>["table","bar"].includes(i.kind)).length>24){
+        if(settings.items.length+additions.length>480 || !fitsPage(local.concat(additions))){
             $("hint").textContent="Up to 48 objects including 24 tables or charts per page, and 480 per report.";
             $("hint").scrollIntoView({block:"nearest"});
             return;
@@ -1089,22 +1263,14 @@
         if(settings.pageCount>1) {
             const move=choices("bd-move-page","Move object to page");
             move.add(new Option("Move to page…",""));
-            const isData=o=>o.kind==="table" || o.kind==="bar";
             for(let i=1;i<=settings.pageCount;i++) {
                 if(i===current) continue;
-                const target=settings.items.filter(o=>(o.page||1)===i);
                 const option=new Option("Page "+i,i);
-                option.disabled=target.length+objects.length>48 || target.concat(objects).filter(isData).length>24;
+                option.disabled=!canMoveTo(i,objects);
                 move.add(option);
             }
             move.onchange=()=>{
-                if(!move.value) return;
-                remember();
-                current=Number(move.value);
-                for(const object of objects) object.page=current;
-                report("stage").scrollTop=0;
-                commit(true,true);
-                selectedNode().focus({preventScroll:true});
+                if(move.value) moveSelection(Number(move.value));
             };
         }
         fields.append(controls);
@@ -1185,6 +1351,18 @@
                 style.textContent="Text & appearance";
                 style.onclick=()=>band.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true}));
                 fields.append(edit,style);
+                if(key==="title") {
+                    const replace=document.createElement("button");
+                    replace.type="button";
+                    replace.textContent="Replace with centered text box";
+                    replace.title="Hide the fixed title on every page and add an editable text box to this page.";
+                    replace.onclick=replaceTitle;
+                    const hide=document.createElement("button");
+                    hide.type="button";
+                    hide.textContent="Hide title on all pages";
+                    hide.onclick=hideTitle;
+                    fields.append(replace,hide);
+                }
             }
             const objects=settings.items.map((object,i)=>({object,i})).filter(({object})=>onPage(object));
             heading("Page "+current,objects.length+" "+(objects.length===1?"object":"objects"));
@@ -1319,7 +1497,12 @@
                 }
                 if(v===item[key]) return;
                 remember();
+                const larger=kind==="label" && key==="size" && v>(item.size||12);
                 item[key]=v;
+                if(larger) {
+                    fitLabelHeight(item);
+                    $("coord-h").value=item.h/10;
+                }
                 if(key==="widths" && item.tableStyle?.widths) {
                     item.tableStyle={...item.tableStyle};
                     delete item.tableStyle.widths;
@@ -1455,6 +1638,7 @@
                 if(!preset.value) return;
                 remember();
                 Object.assign(item,textStyles()[preset.value]);
+                fitLabelHeight(item);
                 commit();
             };
         }

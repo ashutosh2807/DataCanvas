@@ -4,4 +4,5 @@ from django.apps import AppConfig
 class QueryCanvasConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "querycanvas"
+    verbose_name = "DATACanvas"
 

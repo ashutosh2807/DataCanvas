@@ -1,13 +1,14 @@
 // Isolated server with an empty report library and a BI member fixture.
+const env = require("./browser_env.cjs");
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const {join} = require("node:path");
-const {chromium} = require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
-const owner = process.env.QUERYCANVAS_PROCEDURE_TEST_USER;
-const password = process.env.QUERYCANVAS_PROCEDURE_TEST_PASSWORD;
-const member = process.env.QUERYCANVAS_BI_READER;
-const url = process.env.QUERYCANVAS_URL + "/business-intelligence/";
+const {chromium} = require(env.DATACANVAS_PLAYWRIGHT_MODULE || "playwright-core");
+const owner = env.DATACANVAS_PROCEDURE_TEST_USER;
+const password = env.DATACANVAS_PROCEDURE_TEST_PASSWORD;
+const member = env.DATACANVAS_BI_READER;
+const url = env.DATACANVAS_URL + "/business-intelligence/";
 const shots = process.env.BI_SHOTS;
 const shot = async (page, name) => {
     if (shots) await page.screenshot({path:join(shots,"bi-" + name + ".png")});

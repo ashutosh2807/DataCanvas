@@ -79,6 +79,10 @@
         <small>View</small>
     </div>
 </div>
+<nav id="bd-page-strip" aria-label="Design page tabs" hidden>
+    <div id="bd-page-tabs"></div>
+    <span id="bd-page-tip" role="status">Drag objects onto a page tab to move them.</span>
+</nav>
 <div id="br-print">
     <aside id="br-settings" hidden>
         <div class="br-pane-heading"><h2>Page layout</h2><button id="br-close" aria-label="Close page layout">×</button></div>
@@ -128,12 +132,17 @@
             <label class="bh-section"><input id="br-headerVisible" type="checkbox" checked> Show header</label>
             <label><input id="br-titleVisible" data-heading type="checkbox" checked> Show title</label>
             <label>Report title<input id="br-title" maxlength="256" placeholder="Report name"></label>
+            <div id="bd-title-options" hidden>
+                <button type="button" id="bd-title-box">Replace title with centered text box</button>
+                <small>Hides the fixed title on every page. Adds a movable text box to this page.</small>
+                <label><input id="br-freeHeader" data-heading type="checkbox"> Allow objects in the header</label>
+            </div>
             <label>Subtitle<input id="br-subtitle" maxlength="256" placeholder="Optional description"></label>
             <details id="bh-header">
                 <summary>Title, colors &amp; alignment</summary>
                 <div class="br-sizes">
                     <label>Font<select id="br-headerFont" data-heading><option value="sans">Sans serif</option><option value="serif">Serif</option><option value="mono">Monospace</option></select></label>
-                    <label>Title (pt)<input id="br-headerSize" type="number" min="12" max="24" value="19"></label>
+                    <label>Title (pt)<input id="br-headerSize" type="number" min="6" max="48" value="19"></label>
                     <label>Title color<input id="br-titleColor" data-heading type="color" value="#182934"></label>
                     <label>Alignment<select id="br-titleAlign" data-heading><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
                     <label><input id="br-titleBold" data-heading type="checkbox" checked> Bold title</label>

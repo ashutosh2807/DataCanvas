@@ -1,4 +1,4 @@
-"""Views for the QueryCanvas SQL workbench."""
+"""Views for the DATACanvas SQL workbench."""
 
 import hashlib
 import json

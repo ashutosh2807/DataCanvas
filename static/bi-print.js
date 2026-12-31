@@ -32,7 +32,7 @@
             // Presets restyle the page without replacing the author's labels.
             for(const key of ["dateText","pageText","rangeText","rangePosition","dateFormat","dateWidth","pageWidth",
                 "marginLeft","marginRight","marginTop","marginBottom","headerHeight","footerHeight","pageColor",
-                "titleVisible","footerTextVisible"])
+                "titleVisible","freeHeader","footerTextVisible"])
                 look[key]=inputValue($(key));
             $("headerSize").value=preset.headerSize ?? defaults.headerSize;
             $("footerSize").value=defaults.footerSize;

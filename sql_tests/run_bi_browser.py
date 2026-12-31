@@ -1,7 +1,7 @@
 """Run Chrome BI tests against an isolated local database and private storage.
 
 Run from the project root with python -m sql_tests.run_bi_browser. Set
-QUERYCANVAS_PLAYWRIGHT_MODULE if playwright-core isn't in node_modules.
+DATACANVAS_PLAYWRIGHT_MODULE if playwright-core isn't in node_modules.
 """
 import argparse
 import os
@@ -44,7 +44,7 @@ def main():
     suite.add_argument("--shell", action="store_true", help="Test public pages, sign-in and workspace navigation")
     suite.add_argument("--data", action="store_true", help="Test source tracing and visual relationships")
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="querycanvas-bi-browser-") as directory:
+    with tempfile.TemporaryDirectory(prefix="datacanvas-bi-browser-") as directory:
         root = Path(directory).resolve()
         db = root / "test.sqlite3"
         os.environ.update(
@@ -81,8 +81,8 @@ def main():
             ingest.available_profiles = lambda user: [{"id": "demo", "name": "Demo · Sample data"}]
             ingest.query = sample_query
         connections.close_all()
-        env = dict(os.environ, QUERYCANVAS_PROCEDURE_TEST_USER=owner.username,
-                   QUERYCANVAS_PROCEDURE_TEST_PASSWORD=password, QUERYCANVAS_BI_READER=member.username)
+        env = dict(os.environ, DATACANVAS_PROCEDURE_TEST_USER=owner.username,
+                   DATACANVAS_PROCEDURE_TEST_PASSWORD=password, DATACANVAS_BI_READER=member.username)
         env.pop("BI_SHOTS", None)
         if args.design:
             import xlsxwriter
@@ -94,13 +94,13 @@ def main():
                 theme.writestr("theme/theme/theme1.xml", workbook.read("xl/theme/theme1.xml"))
             env["BI_THEME_SAMPLE"] = str(workbook_path)
         if args.studio or args.data:
-            env["QUERYCANVAS_BI_STUDIO"] = "1"
+            env["DATACANVAS_BI_STUDIO"] = "1"
         if args.screenshots:
             args.screenshots.mkdir(parents=True, exist_ok=True)
             env["BI_SHOTS"] = str(args.screenshots.resolve())
         handler = StaticFilesHandler(get_wsgi_application())
         with make_server("127.0.0.1", 0, handler, server_class=Server, handler_class=Quiet) as server:
-            env["QUERYCANVAS_URL"] = f"http://127.0.0.1:{server.server_port}"
+            env["DATACANVAS_URL"] = f"http://127.0.0.1:{server.server_port}"
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             stopped = threading.Event()

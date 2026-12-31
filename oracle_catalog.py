@@ -1,4 +1,4 @@
-"""Read column metadata for QueryCanvas without executing the analyzed SQL."""
+"""Read column metadata for DATACanvas without executing the analyzed SQL."""
 
 from time import monotonic
 

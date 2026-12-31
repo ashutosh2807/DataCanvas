@@ -1,12 +1,13 @@
-// Run against a temporary QueryCanvas server and a fixture admin account.
+// Run against a temporary DATACanvas server and a fixture admin account.
+const env = require("./browser_env.cjs");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { test } = require("node:test");
-const { chromium } = require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
+const { chromium } = require(env.DATACANVAS_PLAYWRIGHT_MODULE || "playwright-core");
 
-const app = process.env.QUERYCANVAS_URL || "http://127.0.0.1:8000";
-const user = process.env.QUERYCANVAS_PROCEDURE_TEST_USER;
-const password = process.env.QUERYCANVAS_PROCEDURE_TEST_PASSWORD;
+const app = env.DATACANVAS_URL || "http://127.0.0.1:8000";
+const user = env.DATACANVAS_PROCEDURE_TEST_USER;
+const password = env.DATACANVAS_PROCEDURE_TEST_PASSWORD;
 
 test("admins trace tables first and open source evidence without leaving the graph", {
     skip: !user || !password ? "Set isolated Procedure Workbench test credentials" : false,
@@ -23,7 +24,7 @@ test("admins trace tables first and open source evidence without leaving the gra
         [stageName]: "CREATE PROCEDURE load_accounts IS\nBEGIN\n  INSERT INTO trreps.source_accounts (id) SELECT id FROM staging.raw_accounts;\nEND;\n/",
         [callerName]: "CREATE PROCEDURE trreps.refresh_all IS\nBEGIN\n  DBMS_OUTPUT.PUT_LINE('Start');\n  trreps.refresh_jobs.copy_accounts;\n  DBMS_OUTPUT.PUT_LINE('Done');\nEND;\n/"
     };
-    const browser = await chromium.launch({ channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless: true });
+    const browser = await chromium.launch({ channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];
@@ -190,7 +191,7 @@ test("admins trace tables first and open source evidence without leaving the gra
     await graphInspector.locator(".procedure-inspector-context").filter({ hasText: diagnosticMessage }).waitFor();
     await page.unroute("**/procedures/analyze/", diagnosticsRoute);
 
-    const catalogProfile = process.env.QUERYCANVAS_PROCEDURE_CATALOG_FIXTURE;
+    const catalogProfile = env.DATACANVAS_PROCEDURE_CATALOG_FIXTURE;
     if (catalogProfile) {
         const files = Object.entries(sources).map(([name, source], index) => ({ id: `catalog:${index + 1}`, name, source }));
         const loadedAt = "2026-12-04T09:00:00Z";
@@ -457,10 +458,10 @@ test("admins trace tables first and open source evidence without leaving the gra
 });
 
 test("one map keeps identical names in two containers separate and flags a closed PDB", {
-    skip: !user || !password || !process.env.QUERYCANVAS_PROCEDURE_CATALOG_FIXTURE,
+    skip: !user || !password || !env.DATACANVAS_PROCEDURE_CATALOG_FIXTURE,
     timeout: 35_000
 }, async t => {
-    const browser = await chromium.launch({channel:process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless:true});
+    const browser = await chromium.launch({channel:env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless:true});
     t.after(() => browser.close());
     const page = await browser.newPage({viewport:{width:1920,height:940}});
     page.setDefaultTimeout(7000);
@@ -500,7 +501,7 @@ test("one map keeps identical names in two containers separate and flags a close
     await page.locator("form button[type=submit]").click();
     await page.waitForURL("**/procedures/");
     assert.ok((await el("procedureWorkbench").boundingBox()).width >= 1900);
-    await el("procedureOracleProfile").selectOption(process.env.QUERYCANVAS_PROCEDURE_CATALOG_FIXTURE);
+    await el("procedureOracleProfile").selectOption(env.DATACANVAS_PROCEDURE_CATALOG_FIXTURE);
     await el("procedureChooseContainers").click();
     await el("procedureSelectAllContainers").click();
     await el("procedureApplyContainers").click();
@@ -534,7 +535,7 @@ test("one map keeps identical names in two containers separate and flags a close
 test("generated SQL exposes separate alternatives, runtime values and source navigation", {
     skip: !user || !password, timeout: 35_000
 }, async t => {
-    const browser = await chromium.launch({channel:process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome", headless:true});
+    const browser = await chromium.launch({channel:env.DATACANVAS_BROWSER_CHANNEL || "chrome", headless:true});
     t.after(() => browser.close());
     const page = await browser.newPage({viewport:{width:1440,height:900}});
     page.setDefaultTimeout(8000);

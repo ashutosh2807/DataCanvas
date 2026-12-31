@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="docs/walkthrough/querycanvas.svg" width="100%" alt="QueryCanvas — Trace a report back to its SQL">
+  <img src="docs/walkthrough/datacanvas.svg" width="100%" alt="DATACanvas — Trace a report back to its SQL">
 </h1>
 
 <p align="center">
@@ -10,7 +10,7 @@
   <a href="#reference"><strong>Reference</strong></a>
 </p>
 
-**QueryCanvas is a self-hosted workspace for Oracle SQL and PL/SQL.** Trace a number back to its source columns, schedule the ETL jobs that populate your tables and build interactive BI reports.
+**DATACanvas is a self-hosted workspace for Oracle SQL and PL/SQL.** Trace a number back to its source columns, schedule the ETL jobs that populate your tables and build interactive BI reports.
 
 | [SQL map](#trace-the-sql) | [Lineage](#find-the-source) | [BI charts](#compare-a-full-year) |
 | :--- | :--- | :--- |
@@ -32,7 +32,7 @@ Expand the steps below for screenshots, sample files and answers. To follow alon
 <a href="docs/walkthrough/query-map.png">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/walkthrough/query-map-dark.png">
-    <img src="docs/walkthrough/query-map.png" alt="QueryCanvas maps two source tables, their inner join and a calculation to five result columns. Open the full-size map.">
+    <img src="docs/walkthrough/query-map.png" alt="DATACanvas maps two source tables, their inner join and a calculation to five result columns. Open the full-size map.">
   </picture>
 </a>
 
@@ -132,7 +132,11 @@ Select **Results by branch** once. In **Properties**, open **Conditional formatt
 
 [![Designer with the linked Branch results table selected and two conditional formatting rules in Properties.](docs/walkthrough/design.png)](docs/walkthrough/design.png)
 
-Double-click a heading to edit it. To start with a different page, open **Layouts** and [browse the five templates](BI_REPORTS.md#start-with-a-report-layout).
+Double-click a heading to edit it. For a custom title, click the title once and choose **Replace with centered text box**. Set its font size in **Properties**. To rearrange the report, add a page and [drag a table to its page tab](BI_REPORTS.md#customize-a-title-and-move-items-between-pages).
+
+| [Center and style a title](BI_REPORTS.md#customize-a-title-and-move-items-between-pages) | [Build a multipage report](BI_REPORTS.md#start-with-a-report-layout) |
+| --- | --- |
+| [![A centered 30-point text box and its formatting controls](bi-samples/design-centered-text-box.png)](bi-samples/design-centered-text-box.png) | [![Page tabs above the report designer and a selected table ready to move](bi-samples/design-multiple-pages.png)](bi-samples/design-multiple-pages.png) |
 
 </details>
 
@@ -229,8 +233,8 @@ Use **Python 3.12+** and **Node.js 20+**. The commands below use PowerShell. Kee
 **1. Install the web app and worker dependencies**
 
 ```powershell
-git clone https://github.com/ashutosh2807/Query-Canvas-Oracle-SQL-Explainer.git
-Set-Location Query-Canvas-Oracle-SQL-Explainer
+git clone https://github.com/ashutosh2807/DataCanvas.git
+Set-Location DataCanvas
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-etl.txt
 ```
@@ -312,7 +316,7 @@ For wildcard expansion and column lineage, Flow Manager administrators and super
 
 ## Oracle Procedure Workbench
 
-Sign in as a QueryCanvas or Flow Manager section admin or a super-admin and open **Applications → Procedure Workbench**. Paste a routine or open several files from your computer or Drive. Save each edited file to Drive with **Ctrl+S**. Package specs (`.pks`), bodies (`.pkb`), and other supported PL/SQL extensions keep their file names. Drive updates keep the existing revision history.
+Sign in as a DATACanvas or Flow Manager section admin or a super-admin and open **Applications → Procedure Workbench**. Paste a routine or open several files from your computer or Drive. Save each edited file to Drive with **Ctrl+S**. Package specs (`.pks`), bodies (`.pkb`), and other supported PL/SQL extensions keep their file names. Drive updates keep the existing revision history.
 
 **Analyze workspace** indexes open files without connecting to Oracle. Unqualified names use the first selected schema, or `TRREPS` if no selection has been made. Open-file analysis supports up to 100 files and 4 MiB total, with a 1 MiB limit per file.
 
@@ -492,7 +496,7 @@ For writable code and text, choose **Edit file** in the preview. Use **Save**, C
 
 **Version history** shows the author and time of each saved revision. Choose a version to compare it with its predecessor or read and copy its saved text. Manual saves and autosave use the same history. A file created before version tracking gets a baseline on its first content change, with the original author listed as unavailable. By default, Drive keeps up to 25 versions per file, including the current one, and up to 128 MiB of older versions per owner. The oldest archived revisions expire as these limits are reached.
 
-Use **Graph history** on a Query Flow or ER tab to compare any two published versions of that view. The side-by-side diagrams highlight added, removed, and modified objects. Select a change to focus the views and inspect its properties. QueryCanvas keeps up to 20 versions and 24 MiB per view in the browser. Workflow Designer diagrams saved to Drive have a **Graph changes** tab in their file's **Version history**.
+Use **Graph history** on a Query Flow or ER tab to compare any two published versions of that view. The side-by-side diagrams highlight added, removed, and modified objects. Select a change to focus the views and inspect its properties. DATACanvas keeps up to 20 versions and 24 MiB per view in the browser. Workflow Designer diagrams saved to Drive have a **Graph changes** tab in their file's **Version history**.
 
 ZIP and Office uploads share a 300 MiB expanded-data limit across the batch. Drive also checks archive entry counts, paths, compression ratios, sizes and checksums. Upload nested archives separately so each archive can be checked.
 
@@ -526,7 +530,7 @@ An unresolved file causes a nonzero exit status. If two existing copies differ, 
 
 ## Verify the application
 
-Activate the project environment with `.\.venv\Scripts\Activate.ps1` or `source .venv/bin/activate`. Run the Django suites for BI Reports, QueryCanvas, access management, Drive, Flow Manager and Data Desk from the project folder.
+Activate the project environment with `.\.venv\Scripts\Activate.ps1` or `source .venv/bin/activate`. Run the Django suites for BI Reports, SQL Workbench, access management, Drive, Flow Manager and Data Desk from the project folder.
 
 ```powershell
 python manage.py test bi sql_tests organization drive etl data_desk --noinput
@@ -546,16 +550,16 @@ node --test sql_tests/er_layout.test.cjs sql_tests/layout_dividers.test.cjs sql_
 For the browser checks, leave Django running locally and use Node.js 20+ and Chrome. Install the browser driver into a temporary directory.
 
 ```powershell
-$browserDeps = Join-Path $env:TEMP 'querycanvas-browser-deps'
+$browserDeps = Join-Path $env:TEMP 'datacanvas-browser-deps'
 npm.cmd install --prefix $browserDeps playwright-core@1.51.1
-$env:QUERYCANVAS_PLAYWRIGHT_MODULE = Join-Path $browserDeps 'node_modules\playwright-core'
-$env:QUERYCANVAS_URL = 'http://127.0.0.1:8220'
+$env:DATACANVAS_PLAYWRIGHT_MODULE = Join-Path $browserDeps 'node_modules\playwright-core'
+$env:DATACANVAS_URL = 'http://127.0.0.1:8220'
 node --test --test-concurrency=1 sql_tests/browser_phase1.test.cjs sql_tests/browser_canvas_stress.test.cjs
 ```
 
-Adjust `QUERYCANVAS_URL` to the port printed by Django. The browser checks use temporary browser profiles and test SQL.
+Adjust `DATACANVAS_URL` to the port printed by Django. The browser checks use temporary browser profiles and test SQL.
 
-Run `node --test --test-concurrency=1 sql_tests/browser_drive_editors.test.cjs sql_tests/browser_drive_directory.test.cjs sql_tests/browser_drive_folder_upload.test.cjs` against an isolated local test server with a configured antivirus scanner. The tests register accounts and write test files. Use a separate SQLite database and Drive directory, and run migrations before starting that server. Set `QUERYCANVAS_TEST_SCANNER=1` to include clean uploads, folder uploads, and uploaded-file previews.
+Run `node --test --test-concurrency=1 sql_tests/browser_drive_editors.test.cjs sql_tests/browser_drive_directory.test.cjs sql_tests/browser_drive_folder_upload.test.cjs` against an isolated local test server with a configured antivirus scanner. The tests register accounts and write test files. Use a separate SQLite database and Drive directory, and run migrations before starting that server. Set `DATACANVAS_TEST_SCANNER=1` to include clean uploads, folder uploads, and uploaded-file previews.
 
 ---
 

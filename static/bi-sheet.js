@@ -142,8 +142,12 @@
     }
 
     function styleAt({ row, col }) {
-        const key = address(row, col);
-        return defaults[key] ? { ...defaults[key], ...changes.styles[key] } : changes.styles[key] || {};
+        const key = address(row, col), style = changes.styles[key];
+        return defaults[key] && !style?.plain ? { ...defaults[key], ...style } : style || {};
+    }
+
+    function isHeader(row, value, style) {
+        return row === 0 && !style.plain && value != null && value !== "";
     }
 
     function values(index = active) {
@@ -517,7 +521,7 @@
                 const cell = position(row, col), style = styleAt(cell);
                 const value = showFormulas && window.BIFormulaEngine.isParameterFormula(raw(cell)) ? raw(cell) :
                     showFormulas && engine.doesCellHaveFormula(cell) ? engine.getCellFormula(cell) : engine.getCellValue(cell);
-                const header = row === 0 && value != null && value !== "";
+                const header = isHeader(row, value, style);
                 const width = widths[col], px = x(col), py = y(row);
                 if (style.fill || header) fill(style.fill || tint, px, py, width, rowHeight);
                 if ((row !== anchor.row || col !== anchor.col) && row >= highlight.top && row <= highlight.bottom && col >= highlight.left && col <= highlight.right) {
@@ -620,7 +624,7 @@
             const current = cellStyle[key];
             if (control.tagName === "BUTTON") {
                 const pressed = key === "align" ? current === control.value :
-                    current ?? (key === "bold" && anchor.row === 0 && Boolean(value));
+                    current ?? (key === "bold" && isHeader(anchor.row, value, cellStyle));
                 control.setAttribute("aria-pressed", Boolean(pressed));
             } else if (control.type === "color") {
                 control.value = current || (key === "fill" ? "#fff3c4" : "#1c4d33");
@@ -819,13 +823,25 @@
     });
 
     function applyStyle(key, value) {
-        change("styles", range(), (row, col, before) => {
-            if (key === "clear") return undefined;
+        let cleared = false;
+        const success = change("styles", range(), (row, col, before) => {
+            if (key === "clear") {
+                // Deleting an override alone would restore generated table and
+                // first-row formatting on redraw, refresh or Excel download.
+                if (before?.plain && Object.keys(before).length === 1) return before;
+                const generated = defaults[address(row, col)] || row === 0 &&
+                    (before || isHeader(row, engine.getCellValue(position(row, col)), {}));
+                if (generated || before) cleared = true;
+                return generated ? { plain: true } : undefined;
+            }
             const style = { ...before, [key]: value };
-            const defaultBold = row === 0 || defaults[address(row, col)]?.bold;
+            const defaultBold = !style.plain && (row === 0 || defaults[address(row, col)]?.bold);
             if (value === "" || value === false && (key !== "bold" || !defaultBold)) delete style[key];
             return Object.keys(style).length ? style : undefined;
         });
+        if (success && key === "clear") {
+            status(cleared ? "Formatting cleared · " + rangeName() : "No formatting to clear");
+        }
         scroll.focus({ preventScroll: true });
     }
 

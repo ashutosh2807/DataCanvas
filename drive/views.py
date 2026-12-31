@@ -272,9 +272,9 @@ def document_bytes(kind, content, *, limit=None):
         try:
             value = json.loads(content.removeprefix("\ufeff"))
         except (ValueError, RecursionError) as exc:
-            raise DriveError("Choose a valid QueryCanvas diagram.") from exc
+            raise DriveError("Choose a valid DATACanvas diagram.") from exc
         if not valid_diagram(value):
-            raise DriveError("Choose a valid QueryCanvas diagram with nodes and edges.")
+            raise DriveError("Choose a valid DATACanvas diagram with nodes and edges.")
     return raw
 
 

@@ -1,1 +1,1 @@
-"""Browser-based Oracle data transfers for QueryCanvas."""
+"""Browser-based Oracle data transfers for DATACanvas."""

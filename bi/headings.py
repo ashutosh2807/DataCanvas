@@ -12,7 +12,7 @@ def validate(options):
         raise ValidationError("Check the header and footer settings.")
     typography = [part + prop for part in ("title", "subtitle", "date", "footer", "page")
                   for prop in ("Bold", "Italic", "Underline")]
-    for key in ("titleVisible", "footerTextVisible", "headerLine", "headerFill", "footerLine", "footerFill", *typography):
+    for key in ("titleVisible", "freeHeader", "footerTextVisible", "headerLine", "headerFill", "footerLine", "footerFill", *typography):
         if type(options.get(key, False)) is not bool:
             raise ValidationError("Choose which heading styles to apply.")
     for key in ("pageColor", "titleColor", "subtitleColor", "headerBackground", "headerLineColor", "footerColor",

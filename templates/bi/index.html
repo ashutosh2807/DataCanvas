@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}BI Reports · QueryCanvas{% endblock %}
+{% block title %}BI Reports · DATACanvas{% endblock %}
 {% block body_class %}bi-workspace{% endblock %}
 {% block page_styles %}
 <link rel="stylesheet" href="{% static 'sql-line-numbers.css' %}">
@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="{% static 'bi-books.css' %}">
 <link rel="stylesheet" href="{% static 'bi-datasets.css' %}">
 <link rel="stylesheet" href="{% static 'bi-print.css' %}">
-<link rel="stylesheet" href="{% static 'bi-designer.css' %}">
+<link rel="stylesheet" href="{% static 'bi-designer.css' %}?v=2">
 <link rel="stylesheet" href="{% static 'bi-layouts.css' %}">
 <link rel="stylesheet" href="{% static 'bi-table-styles.css' %}">
 <link rel="stylesheet" href="{% static 'bi-manual-table.css' %}">
@@ -23,12 +23,12 @@
 <script defer src="{% static 'bi-vendor/hyperformula.full.min.js' %}"></script>
 <script defer src="{% static 'bi-formulas.js' %}"></script>
 <script defer src="{% static 'bi-report-zoom.js' %}"></script>
-<script defer src="{% static 'bi-sheet.js' %}"></script>
+<script defer src="{% static 'bi-sheet.js' %}?v=2"></script>
 <script defer src="{% static 'bi-charts.js' %}?v=3"></script>
-<script defer src="{% static 'bi-page.js' %}?v=3"></script>
+<script defer src="{% static 'bi-page.js' %}?v=4"></script>
 <script defer src="{% static 'bi-model.js' %}"></script>
 <script defer src="{% static 'bi-datasets.js' %}"></script>
-<script defer src="{% static 'bi-books.js' %}"></script>
+<script defer src="{% static 'bi-books.js' %}?v=2"></script>
 <script defer src="{% static 'bi-office-colors.js' %}"></script>
 <script defer src="{% static 'bi-table-themes.js' %}"></script>
 <script defer src="{% static 'bi-cell-styles.js' %}"></script>
@@ -37,8 +37,8 @@
 <script defer src="{% static 'bi-manual-table.js' %}"></script>
 <script defer src="{% static 'bi-bank-pages.js' %}"></script>
 <script defer src="{% static 'bi-layouts.js' %}"></script>
-<script defer src="{% static 'bi-designer.js' %}?v=2"></script>
-<script defer src="{% static 'bi-print.js' %}?v=2"></script>
+<script defer src="{% static 'bi-designer.js' %}?v=3"></script>
+<script defer src="{% static 'bi-print.js' %}?v=3"></script>
 <script defer src="{% static 'bi-data.js' %}"></script>
 <script defer src="{% static 'bi-parameters.js' %}"></script>
 <script defer src="{% static 'bi-bindings.js' %}?v=2"></script>

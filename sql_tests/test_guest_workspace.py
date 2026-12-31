@@ -71,7 +71,7 @@ class GuestWorkspaceTests(TestCase):
         admin_response = self.client.get(admin_url)
         self.assertRedirects(admin_response, f"{admin_login}?{urlencode({'next': admin_url}, safe='/')}")
 
-        user = get_user_model().objects.create_user("viewer", password="QueryCanvas-viewer-2026!")
+        user = get_user_model().objects.create_user("viewer", password="DATACanvas-viewer-2026!")
         self.client.force_login(user)
         self.assertEqual(self.client.get(admin_url).status_code, 302)
         user.is_staff = True
@@ -86,7 +86,11 @@ class GuestWorkspaceTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertNotContains(response, "fonts.googleapis.com")
                 self.assertNotContains(response, "fonts.gstatic.com")
+                self.assertContains(response, 'aria-label="DATACanvas home"')
+                self.assertContains(response, 'DATA<span class="brand-light">Canvas</span>')
                 public = route not in ("dashboard", "manual_diagram")
+                if public:
+                    self.assertContains(response, 'href="https://github.com/ashutosh2807/DataCanvas"')
                 for marker in ('class="site-footer"', 'brand.css', 'brand.js'):
                     self.assertContains(response, marker, count=int(public))
 

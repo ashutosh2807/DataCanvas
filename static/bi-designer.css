@@ -8,6 +8,27 @@
 #bi-app #bi-output #bd-pages #bd-add-page { width:auto; color:var(--br-accent); background:var(--br-tint); }
 #bi-app #bi-output #bd-pages #bd-remove-page:enabled:hover { background:#fae5e9; color:#a01236; }
 #bi-app #bi-output #bd-pages #bd-remove-page:enabled:hover svg { color:inherit; }
+#bd-page-strip {
+    display:flex; align-items:center; flex:none; padding:0 10px; gap:14px; background:var(--surface-soft);
+    border-bottom:1px solid var(--line); font-size:12px; color:var(--muted); white-space:nowrap;
+}
+#bd-page-tabs { display:flex; min-width:0; overflow-x:auto; scrollbar-width:thin; }
+#bi-app #bd-page-tabs button {
+    flex:none; padding:0 14px; height:32px; background:transparent; color:var(--ink); border:0;
+    box-shadow:inset 1px 0 var(--line); font:inherit; font-weight:600; cursor:pointer;
+}
+#bi-app #bd-page-tabs button:hover { background:var(--br-tint); }
+#bi-app #bd-page-tabs button[aria-current] {
+    color:var(--br-accent); background:var(--surface); box-shadow:inset 0 -3px var(--br-accent);
+}
+#bi-app #bd-page-tabs button:focus-visible { outline:2px solid var(--br-accent); outline-offset:-2px; }
+#bi-app #bd-page-tabs button.bd-target { color:white; background:#185abd; }
+#bi-app #bd-page-tabs button.bd-full { color:#a01236; background:#fae5e9; }
+#bd-page-tip { flex:none; }
+@container report (max-width:560px) {
+    #bd-page-strip { padding:0; }
+    #bd-page-tip { position:absolute; clip-path:inset(50%); width:1px; overflow:hidden; }
+}
 #bi-app #bd-page-text input {
     position:absolute; cursor:text; padding:0; border:0; border-radius:2px;
     font-family:Arial,sans-serif; line-height:1.2; background:transparent;
@@ -23,7 +44,15 @@
 #bi-app #br-paper.bd-no-guides #bd-area { outline:none; }
 #br-paper.bd-no-guides #bd-area:empty::before { content:none; }
 #bi-app #bd-page-text input:hover { background:#3b77ca12; outline:1px dashed #376fbdec; }
-#bi-app #bd-page-text input:is(:hover,:focus)::placeholder { color:#516678; }
+#bi-app #bd-page-text input:read-write:focus::placeholder { color:#516678; }
+#bi-app #bd-title-options { display:grid; gap:6px; }
+#bi-app #bd-title-options[hidden] { display:none; }
+/* The preview already contains the rendered page text. Show the editable
+   value only over an opaque field, never a second label on hover. */
+#bi-app #bd-page-text input:read-only { -webkit-text-fill-color:transparent; }
+#br-paper.bd-free-header #bd-page-text input { z-index:1; }
+#br-paper.bd-free-header #bd-area .bd-object { z-index:2; }
+#br-paper.bd-free-header #bd-area .bd-object[aria-pressed=true] { z-index:3; }
 #bi-app #bd-page-text #bd-title { font-weight:bold; }
 #bi-app #bd-page-text input:read-only { cursor:default; caret-color:transparent; user-select:none; }
 #bi-app #bd-page-text input:read-only:focus { outline:2px solid #276bd6; background:#276bd610; color:transparent; }

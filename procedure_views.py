@@ -30,7 +30,7 @@ def procedure_admin(view):
     @wraps(view)
     def checked(request, *args, **kwargs):
         if not can_analyze_procedures(request.user):
-            raise PermissionDenied("Procedure Workbench requires a QueryCanvas or Flow Manager admin role.")
+            raise PermissionDenied("Procedure Workbench requires a DATACanvas or Flow Manager admin role.")
         return view(request, *args, **kwargs)
 
     return checked

@@ -1,14 +1,15 @@
+const env = require("./browser_env.cjs");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test } = require("node:test");
-const { chromium } = require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
+const { chromium } = require(env.DATACANVAS_PLAYWRIGHT_MODULE || "playwright-core");
 
 const script = path.join(__dirname, "..", "static", "graph-history.js");
 const origin = "http://querycanvas-history.test/";
 
 test("diagram history retains attributed versions across reloads and tabs", async (t) => {
     const browser = await chromium.launch({
-        channel: process.env.QUERYCANVAS_BROWSER_CHANNEL || "chrome",
+        channel: env.DATACANVAS_BROWSER_CHANNEL || "chrome",
         headless: true,
     });
     t.after(() => browser.close());

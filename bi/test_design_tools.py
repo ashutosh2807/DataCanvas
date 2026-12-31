@@ -53,6 +53,35 @@ class DesignToolsTests(SimpleTestCase):
         with pypdfium2.PdfDocument(result) as pdf:
             self.assertEqual(pdf[0].render(scale=2).to_pil().convert("RGB").getpixel((132, 60)), (240, 240, 255))
 
+    def test_large_centered_heading_with_date_and_movable_replacement(self):
+        options = {"layout": "design", "headerSize": 48, "title": "Summary",
+                   "heading": {"titleAlign": "center"}, "pageCount": 2}
+        for movable in (False, True):
+            if movable:
+                options["heading"].update(titleVisible=False, freeHeader=True)
+                options["items"] = [dict(kind="label", page=2, text="Focus", size=48,
+                                         x=160, y=5, w=680, h=80, align="center", valign="middle")]
+            content, _ = printing.render("Review", [], options, self.day)
+            first, second = page_texts(content)
+            self.assertIn("01 Mar 2024", second)
+            if movable:
+                self.assertNotIn("Summary", first + second)
+                self.assertNotIn("Focus", first)
+                self.assertIn("Focus", second)
+            else:
+                self.assertIn("Summary", second)
+            with pypdfium2.PdfDocument(content) as pdf:
+                self.assertEqual(pdf.get_metadata_dict()["Author"], "DATACanvas")
+                page = pdf[1]
+                text = page.get_textpage()
+                boxes = [text.get_rect(i) for i in range(text.count_rects())]
+                left, bottom, right, top = max(boxes, key=lambda b: b[3] - b[1])
+                self.assertAlmostEqual((left + right) / 2, page.get_width() / 2, delta=3)
+                self.assertGreater(top - bottom, 29)
+                self.assertGreater(top, page.get_height() - 70)
+                text.close()
+                page.close()
+
     def test_hide_title_and_footer_independently_of_date_and_page(self):
         options = {"layout": "design", "items": [], "title": "Title to hide", "footer": "Footer to hide",
                    "heading": {"titleVisible": False, "footerTextVisible": False, "dateText": "{date-1}"}}

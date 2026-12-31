@@ -1,1 +1,1 @@
-"""QueryCanvas private workspace storage."""
+"""DATACanvas private workspace storage."""

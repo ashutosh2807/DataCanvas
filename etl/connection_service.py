@@ -41,13 +41,14 @@ def _password_cipher():
         if isinstance(error, ModuleNotFoundError) and error.name == "cryptography":
             raise OracleConfigurationError(
                 "This Python environment is missing cryptography. "
-                "Install requirements-etl.txt using the Python interpreter that runs QueryCanvas."
+                "Install requirements-etl.txt using the Python interpreter that runs DATACanvas."
             ) from None
         raise OracleConfigurationError(
             "This Python environment could not load cryptography. "
-            "Reinstall cryptography from a binary wheel using the Python interpreter that runs QueryCanvas."
+            "Reinstall cryptography from a binary wheel using the Python interpreter that runs DATACanvas."
         ) from None
     secret = os.environ.get("ETL_ORACLE_SECRET_KEY") or settings.SECRET_KEY
+    # The original key context must remain stable for existing saved connections.
     key = hmac.digest(secret.encode("utf-8"), b"QueryCanvas Oracle credential encryption v1", "sha256")
     return Fernet(base64.urlsafe_b64encode(key))
 

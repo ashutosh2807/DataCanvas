@@ -153,7 +153,7 @@ class DocumentPreviewTests(SimpleTestCase):
     def test_legacy_standard_archives_do_not_need_upload_metadata(self):
         buffer = package({"Old Documents/note.txt": "a note"})
         with ZipFile(buffer, "a") as archive:
-            archive.comment = b"Archived outside QueryCanvas"
+            archive.comment = b"Archived outside DATACanvas"
         result = document_preview(buffer, "Legacy.ZIP", len(buffer.getvalue()))
         self.assertEqual(result["kind"], "document")
         self.assertEqual(result["sections"][0]["rows"], [["Old Documents/note.txt", "File", "6"]])

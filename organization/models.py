@@ -35,7 +35,7 @@ class EditorPreferences(models.Model):
 
 
 class Section(models.TextChoices):
-    QUERY = "query", "QueryCanvas"
+    QUERY = "query", "DATACanvas"
     DESIGNER = "designer", "Workflow Designer"
     FLOW = "flow", "Flow Manager"
     BI = "bi", "Business Intelligence"

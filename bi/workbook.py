@@ -86,7 +86,9 @@ def overlay(original, delta):
 
 
 def excel_format(style, header):
-    props = {"bold": True, "font_color": "#FFFFFF", "bg_color": "#285675"} if header else {}
+    props = {}
+    if header and not style.get("plain"):
+        props.update(bold=True, font_color="#FFFFFF", bg_color="#285675")
     for key in ("bold", "italic", "underline"):
         if key in style:
             props[key] = bool(style[key])

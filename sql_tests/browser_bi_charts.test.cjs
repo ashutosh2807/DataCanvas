@@ -1,11 +1,11 @@
 // Run against the isolated database and sample data in run_bi_browser.py.
+const env = require("./browser_env.cjs");
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const {join}=require("node:path");
-const {chromium}=require(process.env.QUERYCANVAS_PLAYWRIGHT_MODULE || "playwright-core");
-const env=process.env;
+const {chromium}=require(env.DATACANVAS_PLAYWRIGHT_MODULE || "playwright-core");
 test("Chart setup, saved columns, interactive preview and dashboard",{
-    skip:!env.QUERYCANVAS_PROCEDURE_TEST_USER,timeout:95000
+    skip:!env.DATACANVAS_PROCEDURE_TEST_USER,timeout:95000
 },async t=>{
     const browser=await chromium.launch({channel:"chrome",headless:true});
     t.after(()=>browser.close());
@@ -35,9 +35,9 @@ test("Chart setup, saved columns, interactive preview and dashboard",{
         return tip.textContent();
     }
     try {
-        await p.goto(env.QUERYCANVAS_URL+"/business-intelligence/");
-        await p.fill("#username",env.QUERYCANVAS_PROCEDURE_TEST_USER);
-        await p.fill("#password",env.QUERYCANVAS_PROCEDURE_TEST_PASSWORD);
+        await p.goto(env.DATACANVAS_URL+"/business-intelligence/");
+        await p.fill("#username",env.DATACANVAS_PROCEDURE_TEST_USER);
+        await p.fill("#password",env.DATACANVAS_PROCEDURE_TEST_PASSWORD);
         await p.locator("form button[type=submit]").click();
         await p.waitForSelector("#br-preview");
         await p.fill("#bi-name","Regional operating costs");
@@ -155,7 +155,7 @@ test("Chart setup, saved columns, interactive preview and dashboard",{
 });
 
 test("Compare three daily series for a leap year in Design, Preview and Charts",{
-    skip:!env.QUERYCANVAS_PROCEDURE_TEST_USER,timeout:90000
+    skip:!env.DATACANVAS_PROCEDURE_TEST_USER,timeout:90000
 },async t=>{
     const browser=await chromium.launch({channel:"chrome",headless:true});
     t.after(()=>browser.close());
@@ -185,9 +185,9 @@ test("Compare three daily series for a leap year in Design, Preview and Charts",
         }
     }
     try {
-        await p.goto(env.QUERYCANVAS_URL+"/business-intelligence/");
-        await p.fill("#username",env.QUERYCANVAS_PROCEDURE_TEST_USER);
-        await p.fill("#password",env.QUERYCANVAS_PROCEDURE_TEST_PASSWORD);
+        await p.goto(env.DATACANVAS_URL+"/business-intelligence/");
+        await p.fill("#username",env.DATACANVAS_PROCEDURE_TEST_USER);
+        await p.fill("#password",env.DATACANVAS_PROCEDURE_TEST_PASSWORD);
         await p.locator("form button[type=submit]").click();
         await p.waitForSelector("#br-preview");
         await p.click("#bi-example");

@@ -1,4 +1,4 @@
-/* QueryCanvas · brand layer (v1)
+/* DATACanvas · brand layer (v1)
    Progressive enhancement only: reveals and small touches. Every feature
    degrades gracefully — the page is fully usable without this script. */
 (() => {
