@@ -69,7 +69,7 @@
     </div>
     <div class="bd-group" role="group" aria-label="Page">
         <button id="bd-bands" aria-controls="br-settings" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h16v20H4zM4 7h16M4 17h16"/><path d="M5 4.5h14M5 19.5h14" opacity=".25" stroke-width="4"/></svg>Header &amp; footer</button>
-        <button id="bd-auto" title="Use automatic layout"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M12 9v12M6 6h7"/></svg>Auto layout</button>
+        <button id="bd-auto" title="Remove custom objects and restore the original table layout"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M12 9v12M6 6h7"/></svg>Reset layout</button>
         <small>Page</small>
     </div>
     <div class="bd-group bd-view" role="group" aria-label="View">
@@ -78,6 +78,13 @@
         <label><input type="checkbox" id="bd-guides" checked> Guides</label>
         <small>View</small>
     </div>
+</div>
+<div id="bd-fit" hidden>
+    <label title="Fit table heights to their rows and move overlapping items apart on every report page">
+        <input type="checkbox" role="switch" id="bd-adjust"> Auto-adjust
+    </label>
+    <span id="bd-flow-info" role="status"></span>
+    <button type="button" id="bd-view-pages" hidden>Open Preview <span aria-hidden="true">→</span></button>
 </div>
 <nav id="bd-page-strip" aria-label="Design page tabs" hidden>
     <div id="bd-page-tabs"></div>
@@ -159,6 +166,10 @@
                 </div>
             </details>
             <label><input id="br-dateVisible" type="checkbox" checked> Show date on the right</label>
+            <div id="bd-date-options" hidden>
+                <button type="button" id="bd-date-box">Move date into a text box</button>
+                <small>Hides the fixed date on every page. Drag the new date anywhere on this page. It still updates with the report.</small>
+            </div>
             <details id="bh-date">
                 <summary>Date &amp; range caption</summary>
                 <label>Date text<input id="br-dateText" data-heading maxlength="256" placeholder="{date}"></label>

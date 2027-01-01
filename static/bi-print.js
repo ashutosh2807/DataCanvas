@@ -336,7 +336,7 @@
             const msg=await response.json().catch(()=>({}));
             throw new Error(msg.error || "The server could not create the report.");
         }
-        let blob,points;
+        let blob,points,frames,cells;
         if(response.headers.get("Content-Type")?.startsWith("application/json")) {
             const preview=await response.json();
             const raw=atob(preview.png);
@@ -344,11 +344,14 @@
             for(let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
             blob=new Blob([bytes],{type:"image/png"});
             points=preview.points;
+            frames=preview.frames;
+            cells=preview.cells;
         } else blob=await response.blob();
         if(!candidate && signal && !signal.aborted) {
             BICharts.mount(points);
             total=Number(response.headers.get("X-Page-Count"));
-            if(layout) designer.setTableBounds(JSON.parse(response.headers.get("X-Report-Cells")||"{}"));
+            if(layout) designer.setTableBounds(cells || JSON.parse(response.headers.get("X-Report-Cells")||"{}"),
+                frames,total-layout.pageCount+1);
             const links=JSON.parse(response.headers.get("X-Report-Links")||"[]");
             $("links").replaceChildren(...links.map(([url,x,y,w,h])=>{
                 const link=el("a");
@@ -394,7 +397,10 @@
             $("links").replaceChildren();
             $("error").hidden=false;
             $("preview").hidden=true;
-            if(designer.active()) zoom();
+            if(designer.active()) {
+                designer.setTableBounds({});
+                zoom();
+            }
             $("status").textContent="";
         }
     }

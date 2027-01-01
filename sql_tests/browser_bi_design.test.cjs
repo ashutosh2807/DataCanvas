@@ -712,3 +712,163 @@ test("Edit page text, insert, reorder, undo and save authored pages", {
         throw e;
     }
 });
+
+test("Move a dynamic header date, undo and reopen its text box", {
+    skip: !env.DATACANVAS_PROCEDURE_TEST_USER, timeout:45000
+},async t=>{
+    const browser=await chromium.launch({channel:"chrome",headless:true});
+    t.after(()=>browser.close());
+    const p=await browser.newPage({viewport:{width:1600,height:1050}});
+    p.setDefaultTimeout(7000);
+    const ready=()=>p.waitForFunction(()=>document.querySelector(".bi-layout:not([inert])") &&
+        document.querySelector("#br-status").textContent==="PDF preview" && !document.querySelector("#br-preview").hidden);
+    const field=key=>p.locator('#bd-fields [data-key="'+key+'"]');
+    const box=p.locator('#bd-area [data-kind="label"]').last();
+    try {
+        await p.goto(env.DATACANVAS_URL+"/business-intelligence/");
+        await p.fill("#username",env.DATACANVAS_PROCEDURE_TEST_USER);
+        await p.fill("#password",env.DATACANVAS_PROCEDURE_TEST_PASSWORD);
+        await p.click("form button[type=submit]");
+        await ready();
+        await p.click("#bi-example");
+        await ready();
+        await p.fill("#bi-name","Movable date");
+        await p.click("[data-layer=design]");
+        await ready();
+        await p.click("#bd-dateText",{button:"right"});
+        await p.fill("#br-dateText","As of {date-1}");
+        await p.selectOption("#br-dateFormat","DD/MM/YYYY");
+        await p.check("#br-dateBold");
+        await p.fill("#br-dateSize","12");
+        await p.fill("#br-dateWidth","155");
+        await p.click("#br-close");
+        await ready();
+        const titleWidth=async ()=>(await p.locator("#bd-title").boundingBox()).width;
+        const fixedWidth=await titleWidth();
+        await p.click("#bd-dateText");
+        await p.locator("#bd-fields").getByRole("button",{name:"Move date into a text box"}).click();
+        await ready();
+        assert.ok(await p.isHidden("#bd-dateText"));
+        assert.ok(Math.abs(fixedWidth-await titleWidth())<1);
+        assert.equal(await field("text").inputValue(),"As of {date-1}");
+        assert.equal(await field("dateFormat").inputValue(),"DD/MM/YYYY");
+        assert.equal(await field("size").inputValue(),"12");
+        assert.ok(await field("bold").isChecked());
+        await p.click("#bd-undo");
+        await ready();
+        assert.ok(await p.isVisible("#bd-dateText"));
+        assert.ok(!await p.isChecked("#br-freeHeader"));
+        await p.click("#bd-redo");
+        await ready();
+        const origin=await box.boundingBox();
+        const x=origin.x+origin.width/2, y=origin.y+origin.height/2;
+        await p.mouse.move(x,y);
+        await p.mouse.down();
+        await p.mouse.move(x-100,y+65,{steps:8});
+        await p.mouse.up();
+        await ready();
+        const moved=await box.boundingBox();
+        assert.ok(moved.x<origin.x-80 && moved.y>origin.y+50);
+        assert.ok(await titleWidth()>fixedWidth+20);
+        await field("dateFormat").selectOption("YYYY-MM-DD");
+        await ready();
+        const position=await box.evaluate(el=>[el.style.left,el.style.top]);
+        await p.click("#bi-save");
+        await ready();
+        await p.click("#bi-reopen");
+        await ready();
+        await p.click("[data-layer=design]");
+        await ready();
+        assert.ok(await p.isHidden("#bd-dateText"));
+        assert.deepEqual(await box.evaluate(el=>[el.style.left,el.style.top]),position);
+        await box.click();
+        assert.equal(await field("dateFormat").inputValue(),"YYYY-MM-DD");
+        assert.equal(await field("text").inputValue(),"As of {date-1}");
+        await p.check("#bd-adjust");
+        await ready();
+        const fittedDate=await box.boundingBox(), table=await p.locator('#bd-area [data-kind=table]').first().boundingBox();
+        assert.ok(fittedDate.y+fittedDate.height<=table.y || table.y+table.height<=fittedDate.y);
+        await p.click("#bi-save");
+        await ready();
+        await p.click("#bi-reopen");
+        await ready();
+        await p.click("[data-layer=design]");
+        await ready();
+        assert.ok(await p.isChecked("#bd-adjust"));
+        assert.ok(Math.abs((await box.boundingBox()).y-fittedDate.y)<2);
+        await box.click();
+        if(env.BI_SHOTS) await p.screenshot({path:join(env.BI_SHOTS,"design-movable-date.png")});
+    } catch(e) {
+        if(env.BI_SHOTS) await p.screenshot({path:join(env.BI_SHOTS,"design-movable-date-error.png")});
+        console.error(await p.textContent("#br-error"),await p.textContent("#bi-status"));
+        throw e;
+    }
+});
+
+test("Auto-adjust a short table, inspect its wrapped cells and navigate to the last printed page", {
+    skip: !env.DATACANVAS_PROCEDURE_TEST_USER, timeout:50000
+},async t=>{
+    const browser=await chromium.launch({channel:"chrome",headless:true});
+    t.after(()=>browser.close());
+    const p=await browser.newPage({viewport:{width:1580,height:1020}});
+    p.setDefaultTimeout(10000);
+    const errors=[];
+    p.on("pageerror",e=>errors.push(e.message));
+    const ready=()=>p.waitForFunction(()=>document.querySelector(".bi-layout:not([inert])") &&
+        document.querySelector("#br-status").textContent==="PDF preview" && !document.querySelector("#br-preview").hidden);
+    try {
+        await p.goto(env.DATACANVAS_URL+"/business-intelligence/");
+        await p.fill("#username",env.DATACANVAS_PROCEDURE_TEST_USER);
+        await p.fill("#password",env.DATACANVAS_PROCEDURE_TEST_PASSWORD);
+        await p.click("form button[type=submit]");
+        await ready();
+        await p.click("#bi-example");
+        await ready();
+        await p.fill("#bi-name","Daily operations");
+        await p.click("[data-layer=sheet]");
+        await p.evaluate(()=>{
+            const data=Array.from({length:1000},(_,i)=>["BR-"+String(i+1).padStart(4,"0"),
+                i%8===1?"Regional operations and customer service centre for international trade and settlements, West district":
+                    ["Central","North","South","East"][i%4]+" branch",34+i,1000-i]);
+            BIBooks.replaceSource([["Branch ID","Branch name","Items","Records"],...data],{});
+        });
+        await p.click("[data-layer=design]");
+        await ready();
+        const table=p.locator('#bd-area [data-kind="table"]').first();
+        await p.fill("#bd-coord-h","2");
+        await p.press("#bd-coord-h","Tab");
+        await p.waitForSelector("#br-error:not([hidden])");
+        await p.check("#bd-adjust");
+        await ready();
+        assert.ok(await p.isDisabled("#bd-coord-h"));
+        const info=await p.textContent("#bd-flow-info");
+        assert.match(info,/of 1,?000 rows/);
+        const pages=Number(info.match(/Continues on (\d+)/)[1])+1;
+        assert.ok(pages>10 && pages<100);
+        const edges=await table.evaluate(el=>el.cellBounds);
+        assert.ok(edges.y[3]-edges.y[2]>edges.y[2]-edges.y[1]);
+        const rect=await table.boundingBox();
+        await p.mouse.click(rect.x+rect.width*(edges.x[1]+edges.x[2])/20000,
+            rect.y+rect.height*(edges.y[2]+edges.y[3])/20000);
+        const outline=await p.locator(".bd-cell-outline").boundingBox();
+        assert.ok(Math.abs(outline.height-rect.height*(edges.y[3]-edges.y[2])/10000)<2);
+        if(env.BI_SHOTS) await p.screenshot({path:join(env.BI_SHOTS,"design-auto-adjust.png")});
+        await p.click("#bd-undo");
+        await p.waitForSelector("#br-error:not([hidden])");
+        assert.equal(await p.isChecked("#bd-adjust"),false);
+        await p.click("#bd-redo");
+        await ready();
+        await p.click("#bd-view-pages");
+        await ready();
+        assert.equal(await p.textContent("#br-pages"),"of "+pages);
+        await p.fill("#br-index",String(pages));
+        await p.press("#br-index","Tab");
+        await ready();
+        assert.ok(await p.isDisabled("#br-next"));
+        assert.deepEqual(errors,[]);
+    } catch(e) {
+        if(env.BI_SHOTS) await p.screenshot({path:join(env.BI_SHOTS,"design-auto-adjust-error.png")});
+        console.error(await p.textContent("#br-error"),await p.textContent("#bd-flow-info"));
+        throw e;
+    }
+});

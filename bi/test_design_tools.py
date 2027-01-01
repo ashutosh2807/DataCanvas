@@ -53,6 +53,25 @@ class DesignToolsTests(SimpleTestCase):
         with pypdfium2.PdfDocument(result) as pdf:
             self.assertEqual(pdf[0].render(scale=2).to_pil().convert("RGB").getpixel((132, 60)), (240, 240, 255))
 
+    def test_movable_date_stays_live_and_shares_the_header_with_a_fixed_title(self):
+        box = dict(kind="label", x=800, y=5, w=200, h=42, text="{date-1}", dateFormat="DD/MM/YYYY",
+                   size=10, repeat=True, align="right")
+        layout = dict(layout="design", autoAdjust=True, dateVisible=False, title="Fixed title",
+                      heading={"freeHeader": True, "titleAlign": "right"}, items=[box])
+        for day, expected in [(self.day, "29/02/2024"), (date(2027, 1, 1), "31/12/2026")]:
+            frames = {}
+            pdf, _ = printing.render("Review", [], layout, day, preview_page=1, layout_info=frames)
+            text = page_texts(pdf)[0]
+            self.assertIn("Fixed title", text)
+            self.assertEqual(text.count(expected), 1)
+            self.assertEqual(frames[0]["y"], 5)
+        box.update(text="As of {report_date-1}", dateFormat="YYYY-MM-DD")
+        pdf, _ = printing.render("Review", [], layout, self.day, parameters={"report_date": "01-01-2026"})
+        self.assertIn("As of 2025-12-31", page_texts(pdf)[0])
+        box.update(dateFormat="invalid")
+        with self.assertRaises(ValidationError):
+            printing.template(layout)
+
     def test_large_centered_heading_with_date_and_movable_replacement(self):
         options = {"layout": "design", "headerSize": 48, "title": "Summary",
                    "heading": {"titleAlign": "center"}, "pageCount": 2}

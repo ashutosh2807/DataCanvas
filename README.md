@@ -134,6 +134,8 @@ Select **Results by branch** once. In **Properties**, open **Conditional formatt
 
 Double-click a heading to edit it. For a custom title, click the title once and choose **Replace with centered text box**. Set its font size in **Properties**. To rearrange the report, add a page and [drag a table to its page tab](BI_REPORTS.md#customize-a-title-and-move-items-between-pages).
 
+Turn on [**Auto-adjust**](BI_REPORTS.md#fit-long-tables-without-overlapping-other-items) to wrap long names, keep objects apart and carry rows onto additional pages with repeated headings. To position a live date, select it and choose **Move date into a text box**.
+
 | [Center and style a title](BI_REPORTS.md#customize-a-title-and-move-items-between-pages) | [Build a multipage report](BI_REPORTS.md#start-with-a-report-layout) |
 | --- | --- |
 | [![A centered 30-point text box and its formatting controls](bi-samples/design-centered-text-box.png)](bi-samples/design-centered-text-box.png) | [![Page tabs above the report designer and a selected table ready to move](bi-samples/design-multiple-pages.png)](bi-samples/design-multiple-pages.png) |

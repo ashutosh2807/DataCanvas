@@ -31,10 +31,22 @@ Click once to select a frame, cell or page heading. Double-click a text box or h
 1. **Make a title for just this page.** Select the title and choose **Replace with centered text box** in Properties. This hides the fixed title on all pages and puts an editable copy on the current design page. The date stays in place. Double-click the text box to type, drag its frame to reposition it and choose a font size from 6 to 48 pt in **Appearance**. You can also enable **Allow objects in the header** under **Page layout** to place your own objects there.
 2. **Keep a common title instead.** Under **Header & footer → Title, colors & alignment**, choose **Center** and set **Title (pt)**. The title stays centered between the margins even with a date on the right. To hide it everywhere, select the fixed title and press **Delete**. The report keeps its name in the library.
 3. **Move a table to page 2.** Click **Add page**, then return to **Page 1**. Drag the table's frame onto the **Page 2** tab and release when the tab highlights. The object keeps its position and workbook link. You can move several selected objects together, use **Move to page** in Properties, press **Esc** to cancel a drag or choose **Undo** after a move.
+4. **Position the date.** Click the date once and choose **Move date into a text box** in Properties. The fixed date disappears from all page headers. Drag the new box anywhere on this page. Its date expression, font and date format stay editable. It repeats on continuation pages unless you turn off **Repeat on continuation pages**. Use `{date-1}` for yesterday or `{report_date-1}` for the day before the selected report date.
 
 | [Movable title](bi-samples/design-centered-text-box.png) | [Page tabs](bi-samples/design-multiple-pages.png) |
 | --- | --- |
 | ![Centered text box selected with the font size set to 30 points](bi-samples/design-centered-text-box.png) | ![A two-page report with the first table selected](bi-samples/design-multiple-pages.png) |
+
+### Fit long tables without overlapping other items
+
+1. Open **Design** and turn on **Auto-adjust** below the ribbon. It applies to the entire report and saves with the layout. Leave it off for manual heights or intentional layering.
+2. Drag the side handles to set the table width. Long names wrap within their columns. Each row gets the height it needs. Objects that share horizontal space move apart vertically. Turn the switch off to set heights manually.
+3. Choose **Open Preview** when a table continues. Design shows the first part of each designed page. Preview and PDF repeat the headings and use the free space on following pages, finishing every table before starting the next designed page. A shorter frame never changes the workbook range.
+4. If one row and its headings cannot fit on a page, widen the column, reduce the font size or move a repeating item. For large datasets, page through the selected **Batch** first. PDF includes the current batch and supports up to 500 pages.
+
+| [Auto-adjust a 1,000-row table](bi-samples/design-auto-adjust.png) | [Move the live date](bi-samples/design-movable-date.png) |
+| --- | --- |
+| ![Wrapped branch names and the number of pages available in Preview](bi-samples/design-auto-adjust.png) | ![A movable date with its expression and formatting in Properties](bi-samples/design-movable-date.png) |
 
 **Clear formatting in Workbook.** Select the cells, then choose **Tx** on the Home ribbon. It removes manual styles and generated table colors, including the first row. Values, formulas and data links stay intact. Use **Undo** to restore the formatting. Both Excel download modes respect cleared styles.
 
@@ -240,7 +252,7 @@ Select **Update preview** and **Save report**. Check print ranges and formula re
 3. Choose **Workbook** to insert a linked table or **Blank table** for your own cells. Adjust its font and frame. To [add a chart](#choose-chart-columns), use **Design → Chart** and choose the table and axes in **Chart setup**.
 4. Use **Image** to place a PNG, JPEG or WebP file. Add a **Link** with an HTTP or HTTPS address. Add **Shape** or **Line** for separators and callouts. Images are stored with the report version.
 5. Drag a frame to position it. Resize from an edge or corner. Use the object list to select overlapping frames. Use the arrow keys for fine movement or enter percentages in **Properties**. The frame limits how many rows fit before a new page starts. Tables repeat headings and other elements can repeat on every page.
-6. Try **Undo** or **Redo**. **Use automatic layout** discards the custom layout after confirmation. Saved layouts can be recovered from **Versions**.
+6. Try **Undo** or **Redo**. **Reset layout** discards the custom layout after confirmation. Saved layouts can be recovered from **Versions**.
 
 ### Choose chart columns
 

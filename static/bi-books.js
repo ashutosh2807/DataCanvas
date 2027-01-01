@@ -183,9 +183,11 @@
     }
 
     function replaceSource(matrix, state) {
-        const tabs = snapshot();
+        const tabs = snapshot(), before = bindings();
         tabs[0].sheet = state ?? tabs[0].sheet;
         render(tabs, active, matrix, editable, notify, [visibleBlocks(0)]);
+        // A refresh can change the linked print range even when columns stay the same.
+        switched(undefined, before);
     }
 
     function visibleBlocks(index) {

@@ -111,6 +111,29 @@ class PaginatedReportTests(TestCase):
         self.assertNotIn("East", details)
         self.assertIn("141,200", totals)
 
+    def test_auto_adjust_reports_frames_to_the_editor_and_persists_for_readers(self):
+        options = {"layout": "design", "autoAdjust": True, "items": [
+            dict(kind="table", sheet=0, x=0, y=0, w=1000, h=5),
+            dict(kind="label", x=0, y=0, w=400, h=55, text="Operations")
+        ]}
+        draft = dict(name="Preview", matrices=[SAMPLE], print=options)
+        payload = dict(draft=draft, format="preview", interactive=True, page=1)
+        response = self.post(self.client, self.printer, payload)
+        preview = response.json()
+        table, label = (preview["frames"][i] for i in ("0", "1"))
+        self.assertGreaterEqual(table["y"], label["y"] + label["h"])
+        self.assertEqual(table["rows"], len(SAMPLE)-1)
+        self.assertEqual(len(preview["cells"]["0"]["y"]), table["shown"]+2)
+        self.assertNotIn("X-Report-Cells", response)
+        self.assertEqual(self.post(self.client, self.printer, dict(payload, interactive=False))["Content-Type"],
+                         "image/png")
+        request = self.publish(page={"print": options})
+        self.grant("page")
+        saved = self.post(self.viewer, self.printer, dict(request, format="preview", interactive=True))
+        self.assertEqual(saved["Content-Type"], "image/png")
+        self.assertEqual(saved["X-Page-Count"], response["X-Page-Count"])
+        self.assertNotIn("X-Report-Cells", saved)
+
     def test_preview_chart_hover_respects_scope_and_download_permissions(self):
         chart = dict(kind="bar", sheet=0, chart="column", xColumn=0, yColumn=2, x=0, y=0, w=850, h=800)
         request = self.publish(page={"print": {"layout": "design", "items": [chart]}})

@@ -665,22 +665,25 @@ def print_report(request, body):
     # Many charts can exceed proxy header limits, so send them in the response body.
     chart_points = [] if fmt == "preview" and body.get("interactive") is True else None
     cell_bounds = {} if draft and fmt == "preview" and options.get("layout") == "design" else None
+    layout_info = {} if cell_bounds is not None and chart_points is not None and options.get("autoAdjust") else None
     content, pages = printing.render(name, matrices, options, limited=limited, links=links,
                                      parameters=labels, tables=combined, references=references, cell_bounds=cell_bounds,
                                      preview_page=None if fmt == "pdf" else body.get("page", 1),
-                                     chart_points=chart_points)
+                                     chart_points=chart_points, layout_info=layout_info)
     mime = {"pdf": "application/pdf", "jpeg": "image/jpeg", "preview": "image/png"}[fmt]
     if fmt != "pdf":
         content = printing.raster(content, 1, fmt == "jpeg")
-    if chart_points:
-        response = JsonResponse({"png": base64.b64encode(content).decode("ascii"), "points": chart_points},
-                                json_dumps_params={"separators": (",", ":")})
+    if chart_points or layout_info is not None:
+        payload = {"png": base64.b64encode(content).decode("ascii"), "points": chart_points}
+        if layout_info is not None:
+            payload.update(frames=layout_info, cells=cell_bounds)
+        response = JsonResponse(payload, json_dumps_params={"separators": (",", ":")})
     else:
         response = HttpResponse(content, content_type=mime)
     response["X-Page-Count"] = str(pages)
     if fmt == "preview" and links:
         response["X-Report-Links"] = json.dumps(links, separators=(",", ":"))
-    if cell_bounds:
+    if cell_bounds and layout_info is None:
         geometry = json.dumps(cell_bounds, separators=(",", ":"))
         if len(geometry) <= 4096:
             response["X-Report-Cells"] = geometry

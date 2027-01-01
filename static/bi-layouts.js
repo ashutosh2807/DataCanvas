@@ -7,7 +7,7 @@ window.BILayouts=(()=>{
     const key="querycanvas.bi.layouts.v1."+app.dataset.userId;
     const element=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
     const layoutKeys=["paper","orientation","headerVisible","footerVisible","headerSize","footerSize",
-        "title","subtitle","footer","dateVisible","pageNumbers","heading","accent","density"];
+        "title","subtitle","footer","dateVisible","pageNumbers","heading","accent","density","autoAdjust"];
     let saved,existing,current,install,choice,bindings,controls,logo,request,imageURL,loadToken,examplePage,check;
     const pages=c=>c.design?.pageCount || c.pages;
     const columns=range=>{

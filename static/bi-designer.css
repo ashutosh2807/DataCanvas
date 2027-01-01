@@ -8,6 +8,29 @@
 #bi-app #bi-output #bd-pages #bd-add-page { width:auto; color:var(--br-accent); background:var(--br-tint); }
 #bi-app #bi-output #bd-pages #bd-remove-page:enabled:hover { background:#fae5e9; color:#a01236; }
 #bi-app #bi-output #bd-pages #bd-remove-page:enabled:hover svg { color:inherit; }
+#bd-fit {
+    display:flex; flex:none; align-items:center; gap:6px 14px; padding:5px 14px;
+    background:var(--surface); border-bottom:1px solid var(--line); font-size:12px;
+}
+#bd-fit label { display:flex; align-items:center; gap:7px; font-weight:600; cursor:pointer; white-space:nowrap; }
+#bi-app #bd-adjust {
+    appearance:none; display:grid; place-items:center start; margin:0; padding:2px; width:28px;
+    height:16px; border:0; border-radius:12px; background:var(--muted); cursor:pointer;
+}
+#bd-adjust::before { content:""; width:12px; height:12px; border-radius:50%; background:white; }
+#bi-app #bd-adjust:checked { background:var(--br-accent); }
+#bd-adjust:checked::before { transform:translateX(12px); }
+#bd-adjust:focus-visible { outline:2px solid var(--br-accent); outline-offset:2px; }
+#bd-flow-info { color:var(--muted); padding-left:14px; border-left:1px solid var(--line); }
+#bi-app #bd-view-pages {
+    margin-left:auto; padding:2px 8px; border:0; border-radius:4px; font:inherit; font-weight:600;
+    color:var(--br-accent); background:var(--br-tint); white-space:nowrap; cursor:pointer;
+}
+#bi-app #bd-view-pages:hover { text-decoration:underline; }
+@container report (max-width:560px) {
+    #bd-fit { flex-wrap:wrap; padding-inline:8px; }
+    #bd-flow-info { order:3; flex-basis:100%; padding:0; border:0; }
+}
 #bd-page-strip {
     display:flex; align-items:center; flex:none; padding:0 10px; gap:14px; background:var(--surface-soft);
     border-bottom:1px solid var(--line); font-size:12px; color:var(--muted); white-space:nowrap;
@@ -53,6 +76,10 @@
 #br-paper.bd-free-header #bd-page-text input { z-index:1; }
 #br-paper.bd-free-header #bd-area .bd-object { z-index:2; }
 #br-paper.bd-free-header #bd-area .bd-object[aria-pressed=true] { z-index:3; }
+/* The PDF paints labels above tables. A selected table's empty frame must
+   never intercept clicks meant for a movable heading or date. */
+#br-paper.bd-free-header #bd-area .bd-object[data-kind="label"] { z-index:4; }
+#br-paper.bd-free-header #bd-area .bd-object[data-kind="label"][aria-pressed=true] { z-index:5; }
 #bi-app #bd-page-text #bd-title { font-weight:bold; }
 #bi-app #bd-page-text input:read-only { cursor:default; caret-color:transparent; user-select:none; }
 #bi-app #bd-page-text input:read-only:focus { outline:2px solid #276bd6; background:#276bd610; color:transparent; }
@@ -79,6 +106,8 @@
 #bd-area .bd-object span[data-edge$="w"] { left:0; }
 #bd-area .bd-object span[data-edge^="s"] { top:100%; }
 #bd-area .bd-object span[data-edge^="n"] { top:0; }
+#bd-area .bd-object[data-kind="label"] span[data-edge="e"] { left:calc(100% + 4px); }
+#bd-area .bd-object[data-kind="label"] span[data-edge="w"] { left:-4px; }
 #bd-area .bd-object span:is([data-edge="sw"],[data-edge="ne"]) { cursor:nesw-resize; }
 #bd-area .bd-object span:is([data-edge="w"],[data-edge="e"]) { cursor:ew-resize; }
 #bd-area .bd-object span:is([data-edge="n"],[data-edge="s"]) { cursor:ns-resize; }

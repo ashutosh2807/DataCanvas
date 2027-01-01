@@ -10,7 +10,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from .workbook import cell_position, check_shape, check_size
-from . import cell_refs, expressions, headings, manual_table, shapes, table_styles
+from . import auto_layout, cell_refs, expressions, headings, manual_table, shapes, table_styles
 from .charts import chart_data, draw_chart, validate_chart
 from .media import draw_image, image_bytes, web_link
 
@@ -67,7 +67,7 @@ def template(settings, *, assets=None):
         raise ValidationError("Invalid report template.")
     check_size(settings, 4 * 1024**2)
     headings.validate(settings.get("heading", {}))
-    for key in ("headerVisible", "footerVisible", "dateVisible", "pageNumbers"):
+    for key in ("headerVisible", "footerVisible", "dateVisible", "pageNumbers", "autoAdjust"):
         if type(settings.get(key, True)) is not bool:
             raise ValidationError("Choose which page elements to display.")
     for key, lo, hi in (("headerSize", 6, 48), ("footerSize", 7, 12)):
@@ -116,6 +116,8 @@ def template(settings, *, assets=None):
             raise ValidationError("Choose a valid report object.")
         if "manual" in item and item["kind"] != "table":
             raise ValidationError("Only a table can contain editable cells.")
+        if "dateFormat" in item and (item["kind"] != "label" or item["dateFormat"] not in headings.DATE_FORMATS):
+            raise ValidationError("Choose a supported date format for the date text box.")
         page = item.get("page", 1)
         if type(page) is not int or not 1 <= page <= page_count:
             raise ValidationError("Choose an existing page for each object.")
@@ -282,7 +284,7 @@ def _table_borders(pdf, style, x, widths, edges, groups=()):
 
 
 def render(name, matrices, settings, date=None, *, limited=False, preview_page=None, links=None, parameters=None,
-           tables=None, references=None, cell_bounds=None, chart_points=None):
+           tables=None, references=None, cell_bounds=None, chart_points=None, layout_info=None):
     try:
         from reportlab.lib import pagesizes
         from reportlab.pdfgen.canvas import Canvas
@@ -313,8 +315,9 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
     resolve = cell_refs.resolver(matrices, references or {})
     page_no = 0
 
-    def tokens(value):
-        return _label(value, names_to_values, date, page_no or 1, resolve=resolve)
+    def tokens(value, pattern="auto"):
+        return _label(value, names_to_values, date, page_no or 1,
+                      date_format=None if pattern == "auto" else pattern, resolve=resolve)
 
     output = BytesIO()
     pdf = Canvas(output, pagesize=paper, pageCompression=1)
@@ -330,6 +333,31 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
     free_header = settings.get("layout") == "design" and page_style.get("freeHeader", False)
     content_top = header_top - (header_size if header and not free_header else 0)
     floor_y = footer_base + (page_style.get("footerHeight", 40) if footer or limited else 16)
+    area = content_top - floor_y
+    show_date = settings.get("dateVisible", True)
+    show_title = page_style.get("titleVisible", True)
+    title_align = page_style.get("titleAlign", "left")
+    date_width = page_style.get("dateWidth", 98) if show_date else 0
+    if show_title and title_align == "center":
+        date_width = min(date_width, (usable - 96) / 2)
+
+    def title_insets(page_items):
+        # Match titleInsets in the designer. A movable date only displaces
+        # the title while it still occupies a header edge.
+        left, right = 0, date_width
+        if free_header:
+            for _, box in page_items:
+                if not box.get("dateFormat") or box["y"]*area/1000 >= 35+title_extra:
+                    continue
+                if box["x"] >= 500:
+                    right = max(right, usable*(1000-box["x"])/1000)
+                elif box["x"]+box["w"] <= 500:
+                    left = max(left, usable*(box["x"]+box["w"])/1000)
+        if title_align == "center":
+            left = right = min(max(left, right), (usable - 96) / 2)
+        return left, right
+
+    title_left, title_right = title_insets([])
 
     def fonts(spec):
         if spec.get("italic"):
@@ -410,23 +438,13 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
                 rect(pad-8, header_top, usable+16, header_size - 12,
                      page_style.get("headerBackground", "#F0F5F8"))
             divider("header", header_top, accent, 2)
-            show_date = settings.get("dateVisible", True)
-            reserve = page_style.get("dateWidth", 98) if show_date else 0
-            if page_style.get("titleVisible", True):
-                align = page_style.get("titleAlign", "left")
-                # Balance the date column on the left to keep the title on the
-                # printable centreline, even when the date is shown.
-                if align == "center":
-                    reserve = min(reserve, (usable - 96) / 2)
-                inset = reserve if align == "center" else 0
-                text(tokens(title), pad+inset, header_top-30-title_extra, usable-reserve-inset, band_font("title"),
-                     title_pt, page_style.get("titleColor", ink), align=align,
+            if show_title:
+                text(tokens(title), pad+title_left, header_top-30-title_extra, usable-title_right-title_left, band_font("title"),
+                     title_pt, page_style.get("titleColor", ink), align=title_align,
                      underline=page_style.get("titleUnderline"))
             if show_date:
-                pattern = page_style.get("dateFormat", "auto")
-                date_text = _label(page_style.get("dateText") or "{date}", names_to_values, date, page_no,
-                                   date_format=None if pattern == "auto" else pattern, resolve=resolve)
-                text(date_text, pad+usable-reserve+2, header_top-28, reserve-2, band_font("date"),
+                date_text = tokens(page_style.get("dateText") or "{date}", page_style.get("dateFormat", "auto"))
+                text(date_text, pad+usable-date_width+2, header_top-28, date_width-2, band_font("date"),
                      page_style.get("dateSize", 9), page_style.get("dateColor", muted), True, underline=page_style.get("dateUnderline"))
             if subtitle:
                 text(tokens(subtitle), pad, header_top-48-title_extra, usable, band_font("subtitle"), page_style.get("subtitleSize", 10),
@@ -469,7 +487,7 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
             return [remaining]
         lines = []
         while remaining:
-            if len(lines) > 30:
+            if len(lines) > (128 if adjust else 30):
                 raise ValidationError("A value is too long for this page. Widen the column or shorten it in the workbook.")
             low, high = 1, min(len(remaining), 240)
             while low < high:
@@ -490,11 +508,54 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
 
     designed = settings.get("layout") == "design"
     items = settings.get("items", []) if designed else []
+    adjust = designed and settings.get("autoAdjust", False)
+
+    def header_frames():
+        if not (adjust and free_header and header):
+            return []
+        reserved = []
+        if show_title:
+            left = round(title_left * 1000 / usable)
+            right = round(title_right * 1000 / usable)
+            reserved.append(dict(x=left, y=0, w=1000-left-right, h=round((35+title_extra)*1000 / area)))
+        if show_date:
+            span = round(date_width * 1000 / usable)
+            reserved.append(dict(x=1000-span, y=0, w=span, h=round(35000 / area)))
+        if subtitle:
+            reserved.append(dict(x=0, y=round((35+title_extra)*1000 / area), w=1000, h=round(18000 / area)))
+        return reserved
+
+    def arrange(heights):
+        # Resolve formulas and workbook fields before fitting their text.
+        text_heights = {id(item): render_text(item, measure=True) for _, item in page_items
+                        if item["kind"] in ("label", "field", "link")}
+        frames = auto_layout.arrange([item for _, item in page_items], heights, reserved, area, text_heights)
+        if layout_info is not None and page_no == preview_page:
+            for i, item in page_items:
+                layout_info[i] = frames[id(item)].copy()
+        return frames
 
     def bounds(item):
-        area = content_top - floor_y
+        item = frames.get(id(item), item)
         return (pad + usable*item["x"]/1000, content_top - area*item["y"]/1000,
                 usable*item["w"]/1000, area*item["h"]/1000)
+
+    def render_text(item, *, measure=False):
+        value = tokens(item.get("text", ""), item.get("dateFormat", "auto"))
+        if item["kind"] == "field":
+            if item["sheet"] >= len(matrices):
+                raise ValidationError("Select an existing sheet for the field.")
+            grid = matrices[item["sheet"]]
+            r, c = cell_position(item["cell"])
+            v = grid[r-1][c-1] if r <= len(grid) and c <= len(grid[r-1]) else None
+            if type(v) in (float, int) and item.get("format") == "percent":
+                value += f"{v:.2%}"
+            elif type(v) in (float, int) and item.get("format") == "number":
+                value += f"{v:,.2f}"
+            else:
+                value += fmt(v)
+        return shapes.draw_text(pdf, item, bounds(item), value, fonts(item), item.get("color", accent),
+                                text, measure=measure)
 
     def paint_objects():
         if preview_page is not None and page_no != preview_page:
@@ -515,20 +576,7 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
             elif kind in ("line", "box"):
                 shapes.draw_shape(pdf,item,(x,top,span,depth),color)
             elif kind in ("label", "field", "link"):
-                value = tokens(item.get("text", ""))
-                if kind == "field":
-                    if item["sheet"] >= len(matrices):
-                        raise ValidationError("Select an existing sheet for the field.")
-                    grid = matrices[item["sheet"]]
-                    r, c = cell_position(item["cell"])
-                    v = grid[r-1][c-1] if r <= len(grid) and c <= len(grid[r-1]) else None
-                    if type(v) in (float, int) and item.get("format") == "percent":
-                        value += f"{v:.2%}"
-                    elif type(v) in (float, int) and item.get("format") == "number":
-                        value += f"{v:,.2f}"
-                    else:
-                        value += fmt(v)
-                shapes.draw_text(pdf,item,(x,top,span,depth),value,fonts(item),color,text)
+                render_text(item)
             elif kind == "bar":
                 if item["sheet"] >= len(matrices):
                     raise ValidationError("Select an existing worksheet for the chart.")
@@ -556,14 +604,19 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
         y = start()
         bands = sections(matrices, settings, tables, tokens=tokens)
     for band in bands:
+        frames = {}
         if designed:
             page_items = band
+            title_left, title_right = title_insets(page_items)
+            reserved = header_frames()
             y = start()
             band = [sections(matrices, {"sections": [item]}, tables, tokens=tokens)[0][0]
                     for _, item in page_items if item["kind"] == "table"]
             first_page = page_no
         if not band:
             if designed:
+                if adjust:
+                    frames = arrange({})
                 paint_objects()
             continue
         if not designed and (y < floor_y+92 or band[0][0].get("position") == "page" and y < content_top):
@@ -618,15 +671,18 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
                     right += width_pt
                     hit_map[id(spec)]["x"].append(round(10000 * right / lane))
             blocks.append([spec, names, rows, widths, 0, numeric])
+        measuring = adjust
+        heights = {}
+        shown = {}
         while blocks:
             end_positions = []
             before = [b[4] for b in blocks]
             for j, (spec, names, rows, widths, index, numeric) in enumerate(blocks):
-                if index < 0:
+                if index < 0 or (adjust and not measuring and id(spec) not in frames):
                     continue
                 if designed:
                     x, top, lane, depth = bounds(spec)
-                    floor = top-depth
+                    floor = float("-inf") if measuring else top-depth
                     frame_top, frame_depth = top, depth
                 else:
                     x, top, floor = pad + j*(lane+gap), y, floor_y
@@ -695,7 +751,7 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
                                         or custom.get("bodyStyle") or custom.get("totalStyle") else 4)
                         lines.append((wrap(" ".join(fmt(value).split()), w-10, face, point), face, point, step))
                     depth = max(len(parts)*step for parts, _, _, step in lines) + 2*padding
-                    if pos-depth < floor:
+                    if pos-depth < floor - 1e-7:
                         return None
                     if measure or preview_page is not None and page_no != preview_page:
                         return pos-depth
@@ -742,6 +798,21 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
                             return None
                     return row(names, pos, "header", measure=measure)
 
+                if measuring:
+                    # Use exactly the same wrapping, cell overrides and group
+                    # headings as the paint pass. Only measure up to one page.
+                    pos = headers(top, measure=True)
+                    minimum = title_top - pos
+                    for index, values in enumerate(rows):
+                        role = "total" if spec.get("total") and index == len(rows)-1 else "row"
+                        pos = row(values, pos, role, measure=True)
+                        if index == 0:
+                            minimum = title_top - pos
+                        if title_top - pos >= area:
+                            break
+                    heights[id(spec)] = minimum, title_top - pos
+                    continue
+
                 # Large titles and headers can leave no room for a first record.
                 # Move the whole flow fragment before painting an orphan heading.
                 if not designed and y < content_top:
@@ -779,9 +850,26 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
                 if line_edges:
                     _table_borders(pdf, custom, x, widths, line_edges, groups)
                 if designed and index == first and index < len(rows):
+                    if adjust:
+                        raise ValidationError("A wrapped row and its headings need more space. Widen the column, "
+                                              "reduce its font size or move a repeating object.")
                     raise ValidationError("Make the table taller to fit at least one row under its heading.")
+                if adjust and page_no == first_page and layout_info is not None and page_no == preview_page:
+                    count = len(rows) - int(bool(rows and spec.get("total")))
+                    shown[id(spec)] = dict(rows=count, shown=min(count, index))
                 blocks[j][4] = index if index < len(rows) else -1
                 end_positions.append(top)
+            if measuring:
+                frames = arrange(heights)
+                repeated = {id(item): frames[id(item)] for _, item in page_items
+                            if item["kind"] != "table" and item.get("repeat")}
+                measuring = False
+                continue
+            if shown:
+                for i, item in page_items:
+                    if id(item) in shown:
+                        layout_info[i].update(shown[id(item)])
+                shown.clear()
             if all(b[4] < 0 for b in blocks):
                 y = min(end_positions)-24
                 break
@@ -790,6 +878,10 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
             if designed:
                 paint_objects()
             y = start()
+            if adjust:
+                frames = auto_layout.continuation((b[0] for b in blocks if b[4] >= 0),
+                                                  [*reserved, *repeated.values()], area)
+                frames.update(repeated)
         if designed:
             paint_objects()
     if preview_page is not None and not 1 <= preview_page <= page_no:

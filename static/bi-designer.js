@@ -24,8 +24,49 @@
     const onPage = item => (item.page ?? 1)===current;
     const selectedNode = () => area.querySelector('[data-index="'+selected+'"]');
     let activeCell=null;
-    function setTableBounds(bounds) {
-        Array.from(area.children).forEach((node,i)=>{node.cellBounds=bounds[i];});
+    // Fitted positions belong to this preview only. Keep authored frames for
+    // undo, changing datasets, and switching back to manual layout.
+    const fitted=new WeakMap();
+    const coords=["x","y","w","h"];
+    const sameFrame=(a,b)=>coords.every(key=>a[key]===b[key]);
+    function frame(item) {
+        const fit=settings.autoAdjust && fitted.get(item);
+        return fit && sameFrame(item,fit.original) ? fit.display : item;
+    }
+    function pageSummary(pages=1,frames={}) {
+        const tables=Object.values(frames).filter(f=>f.rows!==undefined);
+        const message=[];
+        if(tables.length===1 && tables[0].rows>0) {
+            const {shown,rows}=tables[0];
+            message.push(shown.toLocaleString()+" of "+rows.toLocaleString()+" "+(rows===1?"row":"rows")+" on this page");
+        }
+        if(pages>1) message.push("Continues on "+(pages-1)+" more "+(pages===2?"page":"pages"));
+        $("view-pages").hidden=pages<=1;
+        $("flow-info").textContent=message.join(" · ") || (settings.autoAdjust ?
+            "Table heights follow the data. Overlapping items move apart." :
+            "Turn on to fit table rows and prevent overlaps.");
+    }
+    function setTableBounds(bounds,frames,pages) {
+        if(!active()) return;
+        pageSummary(pages,frames);
+        Array.from(area.children).forEach((node,i)=>{
+            const item=settings.items[node.dataset.index];
+            node.cellBounds=bounds[i];
+            const fit=frames?.[i];
+            if(fit) {
+                const {x,y,w,h}=fit;
+                const original=Object.fromEntries(coords.map(key=>[key,item[key]]));
+                fitted.set(item,{original,display:{x,y,w,h}});
+                if(fit.rows!==undefined)
+                    node.title=fit.shown.toLocaleString()+" of "+fit.rows.toLocaleString()+" rows here · Double-click to "+
+                        (item.manual?"edit":"format")+" cells";
+            } else fitted.delete(item);
+            if(!drag) place(node,frame(item));
+        });
+        if(!drag && chosen()) for(const key of coords) {
+            const input=$("coord-"+key);
+            if(input && input!==document.activeElement) input.value=frame(chosen())[key]/10;
+        }
         if(activeCell) showCell(selectedNode(),activeCell.row,activeCell.col);
     }
     function selectCell(node,event) {
@@ -213,9 +254,9 @@
             origin.dispatchEvent(new Event("input",{bubbles:true}));
         };
         input.onkeydown=e=>{
-            if(key==="title" && input.readOnly && (e.key==="Delete" || e.key==="Backspace")) {
+            if((key==="title" || key==="dateText") && input.readOnly && (e.key==="Delete" || e.key==="Backspace")) {
                 e.preventDefault();
-                return hideTitle();
+                return hideBand(key==="title"?"title":"date");
             }
             if(input.readOnly && (e.key==="F2" || e.key==="Enter") && !e.ctrlKey && !e.metaKey) {
                 e.preventDefault();
@@ -236,10 +277,25 @@
         const footerSpace=footer || BIBooks.limited() ? style.footerHeight||40 : 16;
         return {w,h,style,left,rightGap,topMargin,bottomMargin,header,footer,headerSpace,footerSpace,titleExtra};
     }
+    // Keep the fixed title out of a date box that is still in the header.
+    // Release its space as soon as the author drags it into the page body.
+    function titleInsets(geometry,center) {
+        const {w,h,left,rightGap,topMargin,bottomMargin,footerSpace,style,titleExtra}=geometry;
+        const span=w-left-rightGap, depth=h-topMargin-bottomMargin-footerSpace;
+        let start=0, end=settings.dateVisible===false?0:style.dateWidth||98;
+        if(style.freeHeader) for(const item of settings.items) {
+            if(!onPage(item) || item.kind!=="label" || !item.dateFormat || item.y*depth/1000>=35+titleExtra) continue;
+            if(item.x>=500) end=Math.max(end,span*(1000-item.x)/1000);
+            else if(item.x+item.w<=500) start=Math.max(start,span*(item.x+item.w)/1000);
+        }
+        if(center) start=end=Math.min(Math.max(start,end),(span-96)/2);
+        return {start,end};
+    }
     function page(options, edited=false) {
         if(edited) remember();
         settings=options;
-        const {w,h,style,left,rightGap,topMargin,bottomMargin,header,footer,headerSpace,footerSpace,titleExtra}=pageGeometry(options);
+        const geometry=pageGeometry(options);
+        const {w,h,style,left,rightGap,topMargin,bottomMargin,header,footer,headerSpace,footerSpace,titleExtra}=geometry;
         paper.style.aspectRatio=w+"/"+h;
         paper.classList.toggle("bd-free-header",!!style.freeHeader);
         const pct=(v,max)=>100*v/max+"%";
@@ -268,16 +324,19 @@
         }
         const center=style.titleAlign==="center" && style.titleVisible!==false;
         const dateWidth=settings.dateVisible===false ? 0 : Math.min(style.dateWidth||98,center?(w-left-rightGap-96)/2:Infinity);
+        const {start,end}=titleInsets(geometry,center);
         const pageWidth=settings.pageNumbers===false ? 0 : style.pageWidth||80;
-        band("title",topMargin+4,31+titleExtra,settings.headerSize||19,dateWidth,header && style.titleVisible!==false,style.titleAlign,style.titleBold!==false,false,center?dateWidth:0);
+        band("title",topMargin+4,31+titleExtra,settings.headerSize||19,end,header && style.titleVisible!==false,style.titleAlign,style.titleBold!==false,false,start);
         band("dateText",topMargin+4,31,style.dateSize||9,dateWidth,header && dateWidth,"right",false,true);
         band("subtitle",topMargin+35+titleExtra,18,style.subtitleSize||10,0,header,style.subtitleAlign);
         band("footer",h-bottomMargin-24,26,settings.footerSize||8,pageWidth,footer && style.footerTextVisible!==false,style.footerAlign,style.footerBold);
         band("pageText",h-bottomMargin-24,26,settings.footerSize||8,pageWidth,footer && pageWidth,"right",true,true);
         $("title-box").disabled=!header || style.titleVisible===false;
+        $("date-box").disabled=!header || !dateWidth;
     }
-    function hideTitle() {
-        if(report("titleVisible").checked) report("titleVisible").click();
+    function hideBand(part) {
+        const visible=report(part+"Visible");
+        if(visible.checked) visible.click();
         select(-1);
         focusSelection();
     }
@@ -308,23 +367,27 @@
         const needed=Math.ceil(1000*(inset+(pt+2)*lines)/depth);
         item.h=Math.min(1000-item.y,Math.max(item.h,needed));
     }
-    function replaceTitle() {
-        if(!active() || $("title-box").disabled) return;
+    function replaceBand(part) {
+        if(!active() || $(part+"-box").disabled) return;
         propertiesPane(true);
         if(settings.items.length>=480 || settings.items.filter(onPage).length>=48) {
-            $("hint").textContent="Remove an object before adding a text box. The existing title is unchanged.";
+            $("hint").textContent="Remove an object before adding a text box. The existing "+part+" is unchanged.";
             $("hint").scrollIntoView({block:"nearest"});
             return;
         }
-        const {w,h,style,left,rightGap,topMargin,bottomMargin,headerSpace,footerSpace}=pageGeometry(settings);
+        const geometry=pageGeometry(settings);
+        const {w,h,style,left,rightGap,topMargin,bottomMargin,headerSpace,footerSpace}=geometry;
         const depth=h-topMargin-bottomMargin-footerSpace, span=w-left-rightGap;
-        const dateSpace=settings.dateVisible===false ? 0 : Math.min(style.dateWidth||98,(span-96)/2);
-        const inset=Math.round(1000*dateSpace/span), size=settings.headerSize||19;
-        const text=settings.title || document.getElementById("bi-name").value || "Report title";
-        const box={kind:"label",...textStyles().title,text,page:current,repeat:true,size,align:"center",valign:"middle",
-            font:style.headerFont||"sans",bold:style.titleBold!==false,italic:!!style.titleItalic,
-            underline:!!style.titleUnderline,color:style.titleColor||"#182934",
-            x:inset,w:1000-2*inset,y:Math.round(4000/depth),h:Math.ceil(1000*Math.max(31,size+6)/depth)};
+        const date=part==="date", size=date ? style.dateSize||9 : settings.headerSize||19;
+        const center=style.titleAlign==="center" && style.titleVisible!==false;
+        const width=date ? Math.min(style.dateWidth||98,center?(span-96)/2:Infinity) : titleInsets(geometry,true).end;
+        const inset=Math.round(1000*width/span);
+        const text=date ? style.dateText||"{date}" : settings.title || document.getElementById("bi-name").value || "Report title";
+        const box={kind:"label",...textStyles().body,text,page:current,repeat:true,size,align:date?"right":"center",valign:"middle",
+            font:style.headerFont||"sans",bold:style[part+"Bold"]??!date,italic:!!style[part+"Italic"],
+            underline:!!style[part+"Underline"],color:style[part+"Color"]||(date?"#536979":"#182934"),
+            x:date?1000-inset:inset,w:date?inset:1000-2*inset,y:Math.round(4000/depth),h:Math.ceil(1000*Math.max(31,size+6)/depth)};
+        if(date) box.dateFormat=style.dateFormat||"auto";
         fitLabelHeight(box,true);
         remember();
         // Opening the header to freely placed objects changes the origin of
@@ -338,15 +401,19 @@
         selected=anchor=items.push(box)-1;
         group=null;
         collapsed.delete("Appearance");
-        page({...settings,items,heading:{...style,titleVisible:false,freeHeader:true}});
+        const next={...settings,items,heading:{...style,freeHeader:true}};
+        if(date) next.dateVisible=false;
+        else next.heading.titleVisible=false;
+        page(next);
         commit(true,true);
         focusSelection();
     }
-    $("title-box").onclick=replaceTitle;
+    for(const part of ["title","date"]) $(part+"-box").onclick=()=>replaceBand(part);
     function close(reset=false) {
         cancelPainter();
         if(drag) finishDrag(null,true);
         strip.hidden=true;
+        $("fit").hidden=true;
         group=null;
         anchor=-1;
         for(const target of [area,$("tools"),$("side"),$("properties"),$("scale"),$("pages"),$("page-text")]) target.hidden=true;
@@ -357,6 +424,7 @@
         paper.style.aspectRatio="";
         paper.classList.remove("bd-open","bd-free-header");
         $("title-options").hidden=true;
+        $("date-options").hidden=true;
         draw.setAttribute("aria-pressed","false");
         draw.querySelector("span").textContent="Design report";
         settings=change=null;
@@ -403,6 +471,7 @@
         if (active()) return;
         const existing=options.layout==="design";
         $("title-options").hidden=false;
+        $("date-options").hidden=false;
         const items = structuredClone(existing ? options.items || [] : initial(options));
         for(const target of [area,$("tools"),$("properties"),$("pages"),$("page-text")]) target.hidden=false;
         report("page-label").textContent="Design page";
@@ -457,11 +526,12 @@
         if(switched) selectedNode()?.scrollIntoView({block:"nearest",inline:"nearest"});
     }
     function commit(rebuild=true, immediate=false) {
+        if(settings.heading?.freeHeader) page(settings);
         if(rebuild) paint();
         else {
             const item=chosen();
             const node=selectedNode();
-            place(node,item);
+            place(node,frame(item));
             node.setAttribute("aria-label",labelOf(item,selected));
             $("list").selectedOptions[0].textContent=labelOf(item,selected);
             buttons();
@@ -470,14 +540,23 @@
     }
     $("undo").onclick=()=>restore(past,future);
     $("redo").onclick=()=>restore(future,past);
+    $("adjust").onchange=()=>{
+        remember();
+        settings.autoAdjust=$("adjust").checked;
+        commit(true,true);
+    };
+    $("view-pages").onclick=()=>draw.click();
     $("auto").onclick=()=>{
         if(!confirm("Return to automatic layout? This removes the custom objects and restores your table ranges.")) return;
-        const {items,pageCount,...options}=settings;
+        const {items,pageCount,autoAdjust,...options}=settings;
         change({...options,layout:"flow"});
         draw.click();
         document.getElementById("br-design").click();
     };
     function pageControls() {
+        $("fit").hidden=false;
+        $("adjust").checked=!!settings.autoAdjust;
+        pageSummary();
         report("index").value=current;
         report("index").max=settings.pageCount;
         report("pages").textContent="of "+settings.pageCount;
@@ -529,6 +608,7 @@
     function goTo(number, edited=false) {
         dismissOverlays();
         current=clamp(number,1,settings.pageCount);
+        if(settings.heading?.freeHeader) page(settings);
         group=null;
         anchor=-1;
         selected=settings.items.findIndex(onPage);
@@ -626,6 +706,7 @@
                 node.title="Double-click to edit table cells";
             }
             for(const edge of ["se","s","e","n","w","sw","nw","ne"]){
+                if(settings.autoAdjust && item.kind==="table" && edge!=="w" && edge!=="e") continue;
                 const handle=document.createElement("span");
                 handle.dataset.edge=edge;
                 node.append(handle);
@@ -658,7 +739,7 @@
                 commit(false);
                 properties();
             };
-            place(node,item);
+            place(node,frame(item));
             area.append(node);
             $("list").add(new Option(labelOf(item,i),i));
         });
@@ -691,12 +772,17 @@
     }
     function translate(before,dx,dy) {
         const ids=indices();
-        const source=before.layout.items;
-        const delta=shiftWithinPage(ids.map(i=>source[i]),dx,dy);
-        for(const i of ids) {
-            const item=settings.items[i];
-            item.x=source[i].x+delta.x;
-            item.y=source[i].y+delta.y;
+        const source=ids.map(i=>{
+            const original=before.layout.items[i], fit=settings.autoAdjust && fitted.get(settings.items[i]);
+            return fit && sameFrame(original,fit.original) ? fit.display : original;
+        });
+        const delta=shiftWithinPage(source,dx,dy);
+        if(!drag && !delta.x && !delta.y) return false;
+        for(const [index,i] of ids.entries()) {
+            const item=settings.items[i], origin=source[index];
+            item.x=origin.x+delta.x;
+            item.y=origin.y+delta.y;
+            item.h=origin.h;
             place(area.querySelector('[data-index="'+i+'"]'),item);
         }
         return !!(delta.x || delta.y);
@@ -871,7 +957,7 @@
         if(!grouped) selectCell(node,e);
         node.setPointerCapture(e.pointerId);
         drag={id:e.pointerId, x:e.clientX, y:e.clientY, box:area.getBoundingClientRect(),
-            grouped,resize:e.target.dataset.edge, node, original:{...chosen()}, before:snapshot()};
+            grouped,resize:e.target.dataset.edge, node, original:{...frame(chosen())}, before:snapshot()};
     }
     function pageUnderPointer(target) {
         // The moving frame captures pointer events, so e.target is always the
@@ -918,6 +1004,7 @@
             return;
         }
         const item=chosen();
+        if(!node.classList.contains("moving") && settings.autoAdjust) Object.assign(item,a);
         if(resize) {
             const minW=Math.min(30,a.w), minH=Math.min(10,a.h);
             if(resize.includes("e")) item.w=clamp(snap(a.w+dx),minW,1000-a.x);
@@ -932,7 +1019,9 @@
             }
         } else {
             item.x=clamp(snap(a.x+dx),0,1000-a.w);
-            item.y=clamp(snap(a.y+dy),0,1000-a.h);
+            const fitHeight=settings.autoAdjust && item.kind==="table";
+            item.y=clamp(snap(a.y+dy),0,1000-(fitHeight?2:a.h));
+            if(fitHeight) item.h=Math.min(a.h,1000-item.y);
         }
         if(!node.classList.contains("moving")) showCell(node,-1,-1);
         node.classList.add("moving");
@@ -964,10 +1053,10 @@
             selectCell(node,e);
             return;
         }
-        if(["x","y","w","h"].some(k=>chosen()[k]!==original[k])) {
+        if(moved && !sameFrame(chosen(),original)) {
             remember(before);
             commit(false);
-        }
+        } else if(moved) for(const i of indices()) Object.assign(settings.items[i],before.layout.items[i]);
     }
     area.onpointerup=e=>finishDrag(e);
     area.onpointercancel=area.onlostpointercapture=e=>finishDrag(e,true);
@@ -1242,21 +1331,24 @@
             if(group && align.value) {
                 const horizontal=["left","center","right"].includes(align.value);
                 const coord=horizontal?"x":"y", dim=horizontal?"w":"h";
-                const low=Math.min(...objects.map(o=>o[coord]));
-                const high=Math.max(...objects.map(o=>o[coord]+o[dim]));
+                const low=Math.min(...objects.map(o=>frame(o)[coord]));
+                const high=Math.max(...objects.map(o=>frame(o)[coord]+frame(o)[dim]));
                 const ratio={left:0,top:0,right:1,bottom:1,center:.5,middle:.5}[align.value];
                 remember();
-                for(const o of objects) o[coord]=Math.round(low+(high-low-o[dim])*ratio);
+                for(const o of objects) {
+                    Object.assign(o,frame(o));
+                    o[coord]=Math.round(low+(high-low-o[dim])*ratio);
+                }
                 commit(true,true);
                 return focusSelection();
             }
-            const right=1000-item.w, bottom=1000-item.h;
+            const right=1000-item.w, bottom=1000-frame(item).h;
             const attrs={left:{x:0},center:{x:Math.round(right/2)},right:{x:right},
                 top:{y:0},middle:{y:Math.round(bottom/2)},bottom:{y:bottom},
                 wide:{x:0,w:1000},tall:{y:0,h:1000}}[align.value];
             if(!attrs) return;
             remember();
-            Object.assign(item,attrs);
+            Object.assign(item,frame(item),attrs);
             commit(true,true);
             selectedNode().focus({preventScroll:true});
         };
@@ -1351,16 +1443,17 @@
                 style.textContent="Text & appearance";
                 style.onclick=()=>band.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true}));
                 fields.append(edit,style);
-                if(key==="title") {
+                if(key==="title" || key==="dateText") {
+                    const part=key==="title"?"title":"date";
                     const replace=document.createElement("button");
                     replace.type="button";
-                    replace.textContent="Replace with centered text box";
-                    replace.title="Hide the fixed title on every page and add an editable text box to this page.";
-                    replace.onclick=replaceTitle;
+                    replace.textContent=part==="date"?"Move date into a text box":"Replace with centered text box";
+                    replace.title="Hide the fixed "+part+" on every page and add an editable text box to this page.";
+                    replace.onclick=()=>replaceBand(part);
                     const hide=document.createElement("button");
                     hide.type="button";
-                    hide.textContent="Hide title on all pages";
-                    hide.onclick=hideTitle;
+                    hide.textContent="Hide "+part+" on all pages";
+                    hide.onclick=()=>hideBand(part);
                     fields.append(replace,hide);
                 }
             }
@@ -1630,6 +1723,8 @@
                 fields.append(logo);
             }
             field("Text","text","long");
+            if(item.dateFormat)
+                field("Date format","dateFormat",[...report("dateFormat").options].map(o=>[o.value,o.text]),"auto");
             preset=field("Text style","preset",[["","Custom"],["body","Body"],
                 ["title","Title"],["heading","Heading"],["subheading","Subheading"],["banner","Banner"]]);
             preset.options[0].disabled=true;
@@ -1713,11 +1808,18 @@
             control.id="bd-coord-"+key;
             control.step="0.1";
             control.min=0;control.max=100;
-            control.value=item[key]/10;
+            control.value=frame(item)[key]/10;
+            if(settings.autoAdjust && kind==="table" && key==="h") {
+                control.disabled=true;
+                control.title="Auto-adjust sets this height. Turn it off for manual sizing.";
+            }
             control.onchange=()=>{
                 remember();
-                const limit={x:1000-item.w,y:1000-item.h,w:1000-item.x,h:1000-item.y};
+                Object.assign(item,frame(item));
+                const autoHeight=settings.autoAdjust && kind==="table";
+                const limit={x:1000-item.w,y:autoHeight?998:1000-item.h,w:1000-item.x,h:1000-item.y};
                 item[key]=clamp(Math.round(Number(control.value)*10),key==="w"||key==="h"?2:0,limit[key]);
+                if(autoHeight && key==="y") item.h=Math.min(item.h,1000-item.y);
                 control.value=item[key]/10;
                 commit(false);
             };

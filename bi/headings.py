@@ -6,6 +6,8 @@ from django.core.exceptions import ValidationError
 
 from .expressions import formatted
 
+DATE_FORMATS = ("auto", "DD MMM YYYY", "DD-MM-YYYY", "YYYY-MM-DD", "DD/MM/YYYY", "MMMM YYYY")
+
 
 def validate(options):
     if not isinstance(options, dict):
@@ -41,7 +43,7 @@ def validate(options):
         value = options.get(key, "")
         if not isinstance(value, str) or len(value) > 256:
             raise ValidationError("Use up to 256 characters for each heading.")
-    if options.get("dateFormat", "auto") not in ("auto", "DD MMM YYYY", "DD-MM-YYYY", "YYYY-MM-DD", "DD/MM/YYYY", "MMMM YYYY"):
+    if options.get("dateFormat", "auto") not in DATE_FORMATS:
         raise ValidationError("Choose a date format for the heading.")
     if options.get("rangePosition", "before") not in ("before", "after", "replace", "hide"):
         raise ValidationError("Choose where to show the date range.")

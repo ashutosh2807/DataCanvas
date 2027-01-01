@@ -280,6 +280,23 @@ test("BI workbook submits filters and pivot settings, reloads calculated results
     assert.equal(await page.locator("#sheet-formula").isEditable(), false);
 });
 
+test("Refreshing prepared data updates report bindings as rows grow and shrink", async t => {
+    const { page } = await workbook(t);
+    const updates = await page.evaluate(() => {
+        const data = count => [["Name", "Amount"], ...Array.from({ length: count }, (_, i) => ["Row " + i, i])];
+        BIBooks.load(data(2), {}, true, null, { sheets: [{ name: "Detail",
+            bindings: [{ bindingId: "fixed", title: "Static notes", range: "D1:E4" }] }] });
+        const events = [];
+        document.getElementById("bi-sheet").addEventListener("bi-sheet-switch", ({ detail }) => {
+            events.push([detail.before[0].range, detail.after[0].range, detail.after[1].range]);
+        });
+        BIBooks.replaceSource(data(1000));
+        BIBooks.replaceSource(data(1));
+        return events;
+    });
+    assert.deepEqual(updates, [["A1:B3", "A1:B1001", "D1:E4"], ["A1:B1001", "A1:B2", "D1:E4"]]);
+});
+
 test("BI workbook keeps good blocks and edits during refresh, can repair overlap and works on narrow screens", async t => {
     const { page } = await workbook(t);
     await page.setViewportSize({ width: 390, height: 844 });

@@ -105,7 +105,7 @@ def _lines(value, wrap, span, font, pt):
                     yield part
 
 
-def draw_text(pdf, item, bounds, value, fonts, color, text):
+def draw_text(pdf, item, bounds, value, fonts, color, text, *, measure=False):
     from reportlab.pdfbase.pdfmetrics import getAscentDescent
 
     x, top, span, depth = bounds
@@ -116,7 +116,7 @@ def draw_text(pdf, item, bounds, value, fonts, color, text):
     align = item.get("align", "left")
     vertical = item.get("valign", "top")
     underline = item.get("underline", item["kind"] == "link")
-    if span <= 0 or depth <= 0:
+    if span <= 0 or (not measure and depth <= 0):
         raise ValidationError("Enlarge the text box or reduce its padding or border.")
 
     # Preserve the baseline of older, unframed labels. For framed and vertically
@@ -136,13 +136,15 @@ def draw_text(pdf, item, bounds, value, fonts, color, text):
 
     for line, justify in wrapped_lines():
         height = ascent - descent + len(lines) * leading
-        if height > depth:
+        if not measure and height > depth + 1e-7:
             raise ValidationError("Increase the text box height or reduce its font size or padding.")
         length = pdf.stringWidth(line, font, pt)
         if length > span:
             raise ValidationError("Widen the text box, enable wrapping or reduce its font size.")
         lines.append((line, length, justify))
 
+    if measure:
+        return height + 2 * inset
     _frame(pdf, item, bounds, item.get("background", "#E5EFF4"))
     baseline = top - ascent - (depth - height) * {"top": 0, "middle": .5, "bottom": 1}[vertical]
     offset = {"left": 0, "center": .5, "right": 1, "justify": 0}[align]
