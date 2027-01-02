@@ -15,12 +15,13 @@ from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
 from django.test import TestCase, TransactionTestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from organization.access import issue_assignment
 from organization.models import Role, Section
 
-from . import datasets as service
+from . import bindings, datasets as service, reporting
 from .models import Dataset, DatasetVersion
 
 
@@ -113,7 +114,6 @@ class DatasetTests(TestCase):
         self.assertEqual(cursor.fetched, count // 128 + 1)
         # Browse the final window through the same report and preview APIs as
         # the four-layer editor. Only a small slice crosses the HTTP boundary.
-        from django.urls import reverse
         self.client.force_login(self.owner)
         def post(name, body, **kwargs):
             response = self.client.post(reverse("bi:" + name, kwargs=kwargs), body, content_type="application/json")
@@ -156,6 +156,92 @@ class DatasetTests(TestCase):
         self.assertEqual(service.read_dataset(self.owner, {"id": item["id"]})["data"], [
             ["Day", "Sales", "Sales_1"], ["2026-03-02", 9.05, "987654321012345678"], [None] * 3,
         ])
+
+    def test_wide_oracle_metadata_to_paged_workbook_with_late_columns(self):
+        columns = ["REPORT_DATE", *(f"FIELD{i}" for i in range(2, 1000)), "BALANCE"]
+        rows = [(i, *([None] * 998), i * 10) for i in range(111)]
+        # Metadata query, worker build and then a small ad hoc SQL query.
+        cursor = self.mock_oracle(columns, [[], rows, [], rows[:2], []])
+        self.enterContext(patch("bi.ingest.open_oracle", service.open_oracle))
+        self.enterContext(patch("bi.ingest.require_report_profile"))
+        self.client.force_login(self.owner)
+
+        def post(name, body, **kwargs):
+            response = self.client.post(reverse("bi:" + name, kwargs=kwargs), body, content_type="application/json")
+            self.assertEqual(response.status_code, 200, response.content[:200])
+            return response.json()
+
+        source = {"kind": "object", "profile": "demo", "object": "trreps.r9hold"}
+        self.assertEqual(post("datasets:columns", {"source": source})["columns"], columns)
+        self.assertIn('SELECT * FROM "TRREPS"."R9HOLD"', cursor.statements[-1][0])
+        item = post("datasets:library", {"name": "Wide report", "source": source})
+        self.run_job(item["id"])
+        query = {"id": item["id"], "limit": 1000}
+        full = post("datasets:read", query)
+        self.assertEqual(full["limit"], 100)
+        self.assertEqual(full["data"][0], columns)
+        self.assertEqual(full["data"][-1][-1], 990)
+        projected = post("datasets:read", {**query, "columns": ["BALANCE", "REPORT_DATE"]})
+        self.assertEqual(projected["data"][-1], [1100, 110])
+        self.assertEqual(projected["total"], 111)
+        saved = post("reports", {
+            "name": "Wide", "source": {"kind": "dataset"},
+            "book": {"sheets": [{"name": "Ledger", "blocks": [
+                {**query, "title": "R9Hold", "anchor": "A1", "paged": True},
+            ]}]},
+        })
+        self.assertEqual(saved["batches"][0]["limit"], 99)
+        self.assertEqual(bindings.catalog(saved["data"], saved["book"])["linked-0"]["range"], "A2:ALL101")
+        last = post("batch", {"id": saved["id"], "revision": 1,
+                              "windows": {"0": {"batch": 2, "version": 1}}}, report_id=saved["id"])
+        first_rows = reporting.matrices(saved)[0][2:]
+        last_rows = reporting.matrices(last)[0][2:]
+        self.assertEqual([r[-1] for r in first_rows + last_rows], [i * 10 for i in range(111)])
+        quick = post("preview", {"source": {"profile": "demo", "sql": "SELECT * FROM trreps.r9hold"}})
+        self.assertEqual(quick["raw"][0], columns)
+        self.assertEqual(quick["raw"][-1][-1], 10)
+
+    def test_dropped_oracle_columns_keep_dependencies_but_skip_unneeded_lobs(self):
+        # An unselected binary column must never be read, even when its
+        # neighbours feed a join, filter or calculation before being dropped.
+        def unreadable():
+            self.fail("Unexpected read of an omitted Oracle LOB")
+        lob = SimpleNamespace(type="BLOB", read=unreadable, size=unreadable)
+        columns = ["Document", "Key", "Region", "Debit", "Credit"]
+        self.mock_oracle(columns, [[(lob, 42, "East", 70, 20), (lob, 42, "West", 9, 2)]])
+        lookup = self.matrix([["ID", "Name"], [42, "Trading"]])
+        item = service.create_dataset(self.owner, {
+            "name": "Balances", "source": ORACLE,
+            "joins": [{"id": lookup, "left": "Key", "right": "ID"}],
+            "rules": {"columns": [{"name": c, "drop": True} for c in columns],
+                      "filters": [{"column": "Region", "op": "eq", "value": "East"}],
+                      "computed": [{"name": "Balance", "left": "Debit", "op": "-", "right": "Credit"}]},
+        })
+        self.run_job(item["id"])
+        self.assertEqual(service.read_dataset(self.owner, {"id": item["id"]})["data"],
+                         [["ID", "Name", "Balance"], [42, "Trading", 50]])
+
+    def test_batch_offsets_use_actual_window_at_late_anchor(self):
+        source = self.matrix([["KEY"]] + [[n] for n in range(230)])
+        query = {"id": source, "offset": 5, "limit": 800}
+        pages = [service.read_dataset(self.owner, query, window=("ALL10", i)) for i in (1, 2, 3)]
+        self.assertEqual([p["limit"] for p in pages], [90, 90, 90])
+        self.assertEqual([r[0] for p in pages for r in p["data"][1:]], list(range(5, 230)))
+        with self.assertRaises(ValidationError):
+            service.read_dataset(self.owner, query, window=("ALM1", 1))
+
+    def test_calculation_and_join_before_dropping_wide_columns(self):
+        source = self.matrix([[f"V{i}" for i in range(1000)], list(range(1000))])
+        mapping = self.matrix([["ID", "Name"], [999, "North"]])
+        item = service.create_dataset(self.owner, {
+            "name": "Joined", "source": {"kind": "dataset", "id": source},
+            "joins": [{"id": mapping, "left": "V999", "right": "ID"}],
+            "rules": {"columns": [{"name": f"V{i}", "drop": True} for i in range(1000)],
+                      "computed": [{"name": "Double", "left": "V999", "op": "*", "value": 2}]},
+        })
+        self.run_job(item["id"])
+        self.assertEqual(service.read_dataset(self.owner, {"id": item["id"]})["data"],
+                         [["ID", "Name", "Double"], [999, "North", 1998]])
 
     def test_oracle_requires_permission_and_validated_source(self):
         cursor = self.mock_oracle(["Sales"], [])

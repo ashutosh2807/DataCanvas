@@ -427,7 +427,7 @@ class WorkbookTests(SimpleTestCase):
         self.assertEqual(workbook.cell_position("CV10001"), (10001, 100))
         workbook.validate_sheet({"cells": {"J10001": 1}}, SAMPLE)
         for sheet in (
-            {"cells": {"K10001": 1}}, {"cells": {"A10002": 1}}, {"styles": {"CW1": {}}},
+            {"cells": {"K10001": 1}}, {"cells": {"A10002": 1}}, {"styles": {"ALM1": {}}},
             {"cells": {"B10001": 1}, "styles": {"K1": {}}}, {"cells": {"D2": float("nan")}},
             {"cells": {"D2": "x" * 32768}}, {"styles": []}, {"unknown": {}},
         ):

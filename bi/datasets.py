@@ -32,7 +32,11 @@ from .models import Dataset, DatasetGrant, DatasetVersion
 
 
 State = Dataset.State
-MAX_COLUMNS = 100
+# SQLite can combine two full-width inputs before cleaning. Only the
+# published columns have to fit in a workbook, so allow drops at that stage.
+MAX_COLUMNS = workbook.MAX_COLUMNS
+MAX_JOINED_COLUMNS = 2000
+MAX_COMPUTED = 20
 MAX_PIVOT = 50
 MAX_LIMIT = 1000
 MAX_BUILD_SECONDS = 4 * 3600
@@ -64,9 +68,9 @@ def _column(names, name):
     return "c" + str(names.index(name))
 
 
-def _headers(names):
-    if not 1 <= len(names) <= MAX_COLUMNS or any(not isinstance(n, str) or not n.strip() for n in names):
-        raise ValidationError("Use up to 100 columns with headings of 1 to 256 characters.")
+def _headers(names, limit=MAX_COLUMNS):
+    if not 1 <= len(names) <= limit or any(not isinstance(n, str) or not n.strip() for n in names):
+        raise ValidationError(f"Use 1 to {limit:,} columns with headings of 1 to 256 characters.")
     columns = _distinct_headers(names)
     if any(len(name) > 256 for name in columns):
         raise ValidationError("Use headings of at most 256 characters.")
@@ -369,8 +373,11 @@ def _connection(path, build=False):
 
 def _selection(names, selection):
     if not isinstance(selection, list) or len(selection) > MAX_COLUMNS:
-        raise ValidationError("Select up to 100 columns.")
-    fields = [_column(names, name) for name in selection]
+        raise ValidationError(f"Select up to {MAX_COLUMNS:,} columns.")
+    fields_by_name = {name: f"c{i}" for i, name in enumerate(names)}
+    if any(not isinstance(name, str) or name not in fields_by_name for name in selection):
+        raise ValidationError("Choose an existing dataset column.")
+    fields = [fields_by_name[name] for name in selection]
     if len(set(fields)) != len(fields):
         raise ValidationError("Select each column only once.")
     return fields
@@ -446,7 +453,7 @@ def _date_lookup(db, names, filters, args, date_columns):
     return ""
 
 
-def _page(db, snapshot, config, restrictions):
+def _page(db, snapshot, config, restrictions, window=None):
     names = snapshot.columns
     offset = _integer(config.get("offset", 0), 0, 2**63 - 1)
     limit = _integer(config.get("limit", 100), 1, MAX_LIMIT)
@@ -465,6 +472,18 @@ def _page(db, snapshot, config, restrictions):
         fields = _selection(names, headers)
         sql = "SELECT " + ("DISTINCT " if distinct else "") + ",".join(fields) + " FROM data" + where
         sort = list(range(1, len(fields) + 1)) if distinct else None
+    # Compute the window after projection / pivot so a narrow selection from a
+    # wide source still gets the full page size. A linked workbook table also
+    # needs space for its title, headings and rows above / left of its anchor.
+    if window is None:
+        limit = min(limit, workbook.MAX_DATA_CELLS // len(headers))
+    else:
+        anchor, batch = window
+        top, left = workbook.cell_position(anchor)
+        right = left + len(headers) - 1
+        workbook.check_shape(top + 1, right)
+        limit = min(limit, max(1, min(10000, workbook.MAX_DATA_CELLS // right) - top))
+        offset = _integer(offset + (batch - 1) * limit, 0, 2**63 - 1)
     # Grouped and distinct counts run entirely on disk. A plain unfiltered
     # page seeks directly by dense rowid, even at the end of a huge snapshot.
     if sort is not None:
@@ -498,7 +517,7 @@ def _page(db, snapshot, config, restrictions):
     return {"data": data, "total": total, "version": snapshot.version, "offset": offset, "limit": limit}
 
 
-def read_dataset(user, config, *, reuse=False, viewer=None, scope=None):
+def read_dataset(user, config, *, reuse=False, viewer=None, scope=None, window=None):
     """Only the report server may supply a viewer and mandatory report scope."""
     if not isinstance(config, dict):
         raise ValidationError("Choose a dataset.")
@@ -506,7 +525,7 @@ def read_dataset(user, config, *, reuse=False, viewer=None, scope=None):
         raise ValidationError("Check the report's row restriction.")
     item, snapshot, scopes, _, audience = _resolve(user, config, reuse=reuse, viewer=viewer)
     with _connection(snapshot.path) as db:
-        page = _page(db, snapshot, config, [scopes, audience, [scope] if scope else []])
+        page = _page(db, snapshot, config, [scopes, audience, [scope] if scope else []], window)
         if viewer and viewer.pk == user.pk:
             page["datasetName"] = item.name
         if viewer and (scope or audience):
@@ -514,8 +533,32 @@ def read_dataset(user, config, *, reuse=False, viewer=None, scope=None):
         return page
 
 
+def _unused_columns(item):
+    """Skip conversion of unused Oracle fields while preserving their positions.
+
+    A dropped column can still feed a calculation, filter or join. Leave those
+    intact and let _transform validate the rules against the combined headings.
+    """
+    def specs(key):
+        entries = item.rules.get(key, [])
+        if isinstance(entries, list):
+            yield from (entry for entry in entries if isinstance(entry, dict))
+
+    dropped = {s["name"] for s in specs("columns")
+               if isinstance(s.get("name"), str) and s.get("drop") is True
+               and not s.get("trim") and s.get("type", "keep") == "keep"}
+    if dropped:
+        for rows, fields in ((specs("computed"), ("left", "right")),
+                             (specs("filters"), ("column",)), (item.joins, ("left",))):
+            for row in rows:
+                for field in fields:
+                    if isinstance(row.get(field), str):
+                        dropped.discard(row[field])
+    return dropped
+
+
 @contextmanager
-def _oracle(user, source):
+def _oracle(user, source, unused):
     """Hold one read-only cursor for the lifetime of the streamed iterator."""
     if not can_manage(user, Section.FLOW) or not can_manage_bi_data(user):
         raise PermissionDenied
@@ -554,6 +597,7 @@ def _oracle(user, source):
                 if not cursor.description:
                     raise ValidationError("The query must return a result set.")
                 names = _headers([str(col[0]).strip() for col in cursor.description])
+                skip = [name in unused for name in names] if unused else None
 
                 def rows():
                     while True:
@@ -562,7 +606,10 @@ def _oracle(user, source):
                         if not batch:
                             break
                         for row in batch:
-                            yield tuple(cell(value) for value in row)
+                            if skip:
+                                yield tuple(None if ignore else cell(value) for ignore, value in zip(skip, row, strict=True))
+                            else:
+                                yield tuple(cell(value) for value in row)
 
                 yield names, rows()
     except (OracleConfigurationError, TransferError):
@@ -616,13 +663,13 @@ def _calculation(names, spec):
 def _transform(names, rows, rules):
     names = list(names)
     computed = rules.get("computed", [])
-    if not isinstance(computed, list) or len(computed) > 20:
+    if not isinstance(computed, list) or len(computed) > MAX_COMPUTED:
         raise ValidationError("Use at most 20 calculated columns.")
     calculations = []
     for spec in computed:
         calculations.append(_calculation(names, spec))
         names.append(spec.get("name"))
-        if names != _headers(names):
+        if names != _headers(names, MAX_JOINED_COLUMNS + MAX_COMPUTED):
             raise ValidationError("Choose a unique calculated column name.")
     specs, predicates = ingest._rules(names, {k: v for k, v in rules.items() if k != "computed"})
     keep = [i for i, spec in enumerate(specs) if not spec.get("drop")]
@@ -696,7 +743,7 @@ def _joined(db, item, snapshot, raw):
                 raise ValidationError("Choose an existing column to join on the left.")
             join = "LEFT" if config.get("type") == "left" else "INNER"
             sql += f" {join} JOIN {table} {alias} ON {left} = {alias}.{right}"
-        names = _headers(names + columns)
+        names = _headers(names + columns, MAX_JOINED_COLUMNS)
         fields.extend(f"{alias}.c{i}" for i in range(len(columns)))
     return names, "SELECT " + ",".join(f"{field} AS c{i}" for i, field in enumerate(fields)) + sql, args
 
@@ -727,7 +774,7 @@ def _build(item, snapshot):
     snapshot.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with _connection(snapshot.path, build=True) as db:
         if snapshot.kind == "oracle":
-            with _oracle(item.owner, item.source) as raw:
+            with _oracle(item.owner, item.source, _unused_columns(item)) as raw:
                 _populate(db, item, snapshot, raw)
         elif snapshot.kind == "matrix":
             matrix = ingest.normalize(item.source["data"])
@@ -762,7 +809,7 @@ def _validate(item):
         json.dumps([source, item.rules, item.joins], allow_nan=False)
     except (ValueError, TypeError):
         raise ValidationError("Use valid dataset settings and finite numbers.") from None
-    workbook.check_size([item.rules, item.joins], 256 * 1024)
+    workbook.check_size([item.rules, item.joins], 1024 * 1024)
     workbook.check_size(source, ingest.MAX_BYTES + 1024)
     if source["kind"] == "oracle":
         ingest.validate_source(source)

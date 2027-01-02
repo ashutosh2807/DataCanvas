@@ -9,7 +9,7 @@ from threading import Lock
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from .workbook import cell_position, check_shape, check_size
+from .workbook import MAX_COLUMNS, cell_position, check_shape, check_size
 from . import auto_layout, cell_refs, expressions, headings, manual_table, shapes, table_styles
 from .charts import chart_data, draw_chart, validate_chart
 from .media import draw_image, image_bytes, web_link
@@ -173,7 +173,7 @@ def template(settings, *, assets=None):
         template({"sections": group})
         for item in group:
             if item["kind"] == "bar":
-                _, left, _, right = region(item["range"]) if item.get("range") else (0, 0, 0, 100)
+                _, left, _, right = region(item["range"]) if item.get("range") else (0, 0, 0, MAX_COLUMNS)
                 validate_chart(item, right - left)
     return settings
 
@@ -220,6 +220,29 @@ def sections(matrices, settings, tables=None, *, tokens=None):
         records = [row for row in records if any(v is not None and v != "" for v in row)]
         bands[-1].append((spec, names, records))
     return bands
+
+
+def _column_bands(bands, usable, gap):
+    """Page a wide automatic table horizontally, repeating its first column."""
+    # A fixed design or a custom style can have column-specific formatting,
+    # grouped headers and rules. Never silently remap those columns.
+    capacity = max(2, int(usable // 60))
+    for band in bands:
+        lane = (usable - (len(band)-1)*gap)/len(band)
+        if all(len(names)*34 <= lane for _, names, _ in band):
+            yield band
+            continue
+        for spec, names, rows in band:
+            if len(names)*34 <= usable or spec.get("tableStyle") or "manual" in spec:
+                yield [(spec, names, rows)]
+                continue
+            for start in range(1, len(names), capacity-1):
+                end = min(start + capacity-1, len(names))
+                label = f"Columns {start+1}–{end} of {len(names)}"
+                if spec.get("title"):
+                    label = f'{spec["title"]} · {label}'
+                part = dict(spec, position="page", title=label)
+                yield [(part, names[:1] + names[start:end], [row[:1] + row[start:end] for row in rows])]
 
 
 @lru_cache(maxsize=1)
@@ -284,7 +307,13 @@ def _table_borders(pdf, style, x, widths, edges, groups=()):
 
 
 def render(name, matrices, settings, date=None, *, limited=False, preview_page=None, links=None, parameters=None,
-           tables=None, references=None, cell_bounds=None, chart_points=None, layout_info=None):
+           tables=None, references=None, cell_bounds=None, chart_points=None, layout_info=None,
+           output_path=None, progress=None):
+    """Return (PDF bytes, page count), or (None, count) when saving to a worker's file.
+
+    A progress callback receives the one-based page number as each page starts.
+    It can raise to stop the job before ReportLab saves the document.
+    """
     try:
         from reportlab.lib import pagesizes
         from reportlab.pdfgen.canvas import Canvas
@@ -319,7 +348,7 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
         return _label(value, names_to_values, date, page_no or 1,
                       date_format=None if pattern == "auto" else pattern, resolve=resolve)
 
-    output = BytesIO()
+    output = BytesIO() if output_path is None else str(output_path)
     pdf = Canvas(output, pagesize=paper, pageCompression=1)
     pdf.setTitle(tokens(title))
     pdf.setAuthor("DATACanvas")
@@ -425,8 +454,8 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
         if page_no and preview_page is None:
             pdf.showPage()
         page_no += 1
-        if preview_page is None and page_no > 500:
-            raise ValidationError("This PDF exceeds 500 pages. Choose fewer rows per batch or a larger frame.")
+        if progress is not None:
+            progress(page_no)
         # Measure every page for the page count, but only construct the
         # requested page's PDF operators and images for a preview or JPEG.
         if preview_page is not None and page_no != preview_page:
@@ -586,7 +615,7 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
                     labels, rows = combined[0], combined[1:]
                 else:
                     matrix = matrices[item["sheet"]]
-                    extent = region(item["range"]) if item.get("range") else (0, 0, len(matrix), 100)
+                    extent = region(item["range"]) if item.get("range") else (0, 0, len(matrix), MAX_COLUMNS)
                     labels, rows = chart_data(item, matrix, extent)
                 chart = {"color": accent, **item, "title": tokens(item.get("title", ""))}
                 draw_chart(pdf, chart, labels, rows, (x, top, span, depth),
@@ -602,7 +631,7 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
             bands[item.get("page", 1) - 1].append((idx, item))
     else:
         y = start()
-        bands = sections(matrices, settings, tables, tokens=tokens)
+        bands = _column_bands(sections(matrices, settings, tables, tokens=tokens), usable, gap)
     for band in bands:
         frames = {}
         if designed:
@@ -889,7 +918,7 @@ def render(name, matrices, settings, date=None, *, limited=False, preview_page=N
     # ReportLab would otherwise omit a deliberately blank final page.
     pdf.showPage()
     pdf.save()
-    return output.getvalue(), page_no
+    return (output.getvalue() if output_path is None else None), page_no
 
 
 def raster(document, page, jpeg):

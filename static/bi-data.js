@@ -12,6 +12,10 @@ window.BIData = (() => {
     let matrix, numbers=[], start=0, offset=0, field=0, order=0, sortCol=-1;
     let activeBlock, types=[], timer, editSource;
     let sources=[], library, available=false, editable, request=0, paneOpen;
+    let firstColumn=0;
+    const moveColumns=BIColumns.pager($("column-pages"), index=>{
+        selectColumn(index,true);
+    });
     function node(tag, text, parent) {
         const n = document.createElement(tag);
         if (text != null) n.textContent = text;
@@ -56,11 +60,15 @@ window.BIData = (() => {
     }
     function selectColumn(index, scroll) {
         field=index;
+        if (index < firstColumn || index >= firstColumn + BIColumns.width) {
+            firstColumn=moveColumns(matrix[0].length,index);
+            render();
+        }
         const active = $("field-list").querySelector('[data-current] [data-column="'+index+'"]');
         $("field-list").querySelector('[aria-pressed=true]')?.setAttribute("aria-pressed","false");
         active?.setAttribute("aria-pressed","true");
         table.querySelector("th.is-field")?.classList.remove("is-field");
-        const th=table.rows[0]?.cells[index+1];
+        const th=table.rows[0]?.cells[index-firstColumn+1];
         th?.classList.add("is-field");
         if (scroll && th) {
             const area=table.parentElement;
@@ -78,6 +86,7 @@ window.BIData = (() => {
     // Mark the actual projection and predicates for each individual workbook table.
     function usage({block={}, data}, item) {
         const output = data?.[0] || [];
+        const indices = new Map(output.map((name, i)=>[name,i]));
         const roles = new Map();
         function mark(name, role) {
             if (!name) return;
@@ -95,12 +104,13 @@ window.BIData = (() => {
         const names = [...new Set([...(item?.columns || []),...roles.keys()])];
         const columns = names.map(name => {
             const used = roles.get(name);
-            const index = used?.has("Table") || used?.has("Group") ? output.indexOf(name) : -1;
+            const index = used?.has("Table") || used?.has("Group") ? indices.get(name) ?? -1 : -1;
             return {name,index,role:used ? [...used].join(" · ") : ""};
         });
         // Keep generated aggregate and pivot columns selectable for profiling.
+        const mapped = new Set(columns.map(c=>c.index));
         output.forEach((name,index)=>{
-            if (!columns.some(c=>c.index===index)) columns.push({name,index,role:"Result"});
+            if (!mapped.has(index)) columns.push({name,index,role:"Result"});
         });
         return {columns,used:roles.size,total:names.length};
     }
@@ -233,7 +243,9 @@ window.BIData = (() => {
         $("clear-sort").disabled=!order;
         const header=document.createElement("tr");
         node("th","#",header);
-        matrix[0].forEach((name,i)=>{
+        const lastColumn=Math.min(matrix[0].length, firstColumn+BIColumns.width);
+        for(let i=firstColumn;i<lastColumn;i++){
+            const name=matrix[0][i];
             const th=node("th",null,header);
             th.scope="col";
             const dir=sortCol===i ? order : 0;
@@ -248,15 +260,16 @@ window.BIData = (() => {
                 order=sortCol!==i ? 1 : order===1 ? -1 : order===-1 ? 0 : 1;
                 sortCol=i;
                 update();
-                table.rows[0].cells[i+1].firstChild.focus({preventScroll:true});
+                table.rows[0].cells[i-firstColumn+1].firstChild.focus({preventScroll:true});
             };
-        });
+        }
         const body=document.createDocumentFragment();
         body.append(header);
         for (let j=offset;j<end;j++) {
             const n=numbers[j], row=node("tr",null,body);
             node("td",count(start+n),row);
-            for (const value of matrix[n]) {
+            for (let i=firstColumn;i<lastColumn;i++) {
+                const value=matrix[n][i];
                 const cell=node("td",value,row);
                 if (typeof value==="number") cell.className="bi-number";
                 if (value!=null) cell.title=value;
@@ -264,7 +277,7 @@ window.BIData = (() => {
         }
         if (!numbers.length) {
             const message=node("td",matching?"No matching rows in this batch.":"No rows in this batch.",node("tr",null,body));
-            message.colSpan=matrix[0].length+1;
+            message.colSpan=lastColumn-firstColumn+1;
         }
         table.replaceChildren(body);
         table.parentElement.scrollTop=0;
@@ -298,6 +311,7 @@ window.BIData = (() => {
         types=[];
         search.value="";
         order=field=0;
+        firstColumn=moveColumns(0);
         sortCol=-1;
         table.replaceChildren();
         $("field-stats").replaceChildren();
@@ -336,7 +350,10 @@ window.BIData = (() => {
         matrix=data;
         activeBlock=linked;
         start=linked ? (linked.offset||0)+((linked.batch||1)-1)*(linked.limit||100) : 0;
-        if (changed && matrix) types=matrix[0].map((_,i)=>columnType(matrix,i));
+        if (changed && matrix) {
+            firstColumn=moveColumns(matrix[0].length);
+            types=matrix[0].map((_,i)=>columnType(matrix,i));
+        }
         drawSources();
         if (initial || !changed || !library?.length) refreshSources();
         if (changed && matrix) update();

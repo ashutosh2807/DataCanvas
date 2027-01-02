@@ -75,7 +75,7 @@ window.BICellStyles = (() => {
         }
         let revealInitial=validInitial;
         // Coordinates are local to the printed table, independent of the source sheet.
-        const letters=columns.map((_,c)=>(c>=26?String.fromCharCode(64+Math.floor(c/26)):"")+String.fromCharCode(65+c%26));
+        const letters=columns.map((_, c)=>BISheet.letters(c));
         let visible=[], axes=[];
         const make=(tag,text,id)=>{
             const el=document.createElement(tag);

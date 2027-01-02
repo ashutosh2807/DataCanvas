@@ -21,7 +21,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_POST, require_http_methods
+from django.views.decorators.http import require_GET, require_POST, require_http_methods, require_safe
 
 from drive.line_diff import build_line_diff
 from organization.access import can_access, can_manage
@@ -99,7 +99,7 @@ def _timeline_page(attempts, page_number):
 
 
 @flow_access
-@require_GET
+@require_safe
 def dashboard(request):
     today = timezone.localdate()
     try:
@@ -181,13 +181,13 @@ def _flow_data(flow=None, revision=None, *, include_history=True):
 
 
 @flow_access
-@require_GET
+@require_safe
 def designer(request, flow_id=None):
     manager = can_manage(request.user, Section.FLOW)
     if not flow_id and not manager:
         raise PermissionDenied("A Flow Manager administrator can create workflows.")
     flow = get_object_or_404(Flow, pk=flow_id) if flow_id else None
-    if flow:
+    if flow and request.method == "GET":
         _record_visit(request.user, flow)
     data = _flow_data(flow)
     profile_error = ""
@@ -394,10 +394,11 @@ def _run_data(run, *, view="full"):
 
 
 @flow_access
-@require_GET
+@require_safe
 def run_detail(request, run_id):
     run = get_object_or_404(FlowRun.objects.select_related("revision", "flow"), pk=run_id)
-    _record_visit(request.user, run.flow)
+    if request.method == "GET":
+        _record_visit(request.user, run.flow)
     runtimes = list(FlowRun.objects.filter(
         revision_id=run.revision_id, mode=run.mode, status=FlowRun.Status.SUCCEEDED,
         runtime_ms__isnull=False, created_at__lt=run.created_at,

@@ -3,11 +3,11 @@ import json
 
 from django.core.exceptions import ValidationError
 
-from .workbook import cell_position
+from .workbook import cell_position, check_shape
 
 TOKEN = (r'|(?P<cell>=?\{\s*(?:(?P<scope>SHEET|DATASET)\s*\[\s*'
          r'(?P<caption>"(?:[^"\\\r\n]|\\.){1,512}")\s*\]\s*\.\s*)?'
-         r'(?P<address>[A-Z]{1,2}[1-9][0-9]{0,4})\s*\})')
+         r'(?P<address>[A-Z]{1,3}[1-9][0-9]{0,4})\s*\})')
 
 
 def sources(book):
@@ -52,9 +52,8 @@ def resolver(matrices, metadata):
             return "#REF!"
         try:
             row, col = cell_position(match["address"].upper())
+            check_shape(row, col)
         except ValidationError:
-            return "#REF!"
-        if row > 10001 or col > 100 or (row-1)*col > 100000:
             return "#REF!"
         grid = matrices[index]
         if row > len(grid) or col > len(grid[row-1]):

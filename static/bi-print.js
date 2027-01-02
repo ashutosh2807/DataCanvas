@@ -44,7 +44,7 @@
     let settings, context, change, controller, currentUrl, activePage = 1, total = 1;
     const chart = document.getElementById("bi-page");
     const designer = window.BIReportDesigner;
-    let timer, automatic;
+    let timer, automatic, largePreview=false;
     function updateDesign(options, navigate=false, immediate=false) {
         BICharts.clear();
         if(!navigate) automatic=null;
@@ -285,6 +285,7 @@
         change=onChange;
         activePage=1;
         total=1;
+        largePreview=false;
         $("index").value=$("index").max=1;
         $("pages").textContent="";
         $("prev").disabled=$("next").disabled=true;
@@ -330,12 +331,14 @@
         const response=await fetch(app.dataset.api+"print/",{
             method:"POST",signal,
             headers:{"Content-Type":"application/json","X-CSRFToken":app.querySelector("[name=csrfmiddlewaretoken]").value},
-            body:JSON.stringify({...context.payload(layout),format,page,interactive:format==="preview" && !candidate})
+            body:JSON.stringify({...context.payload(layout),format,page,interactive:format==="preview" && !candidate,
+                background:format==="pdf" && largePreview})
         });
         if (!response.ok) {
             const msg=await response.json().catch(()=>({}));
             throw new Error(msg.error || "The server could not create the report.");
         }
+        if(format==="pdf" && response.status===202) return response.json();
         let blob,points,frames,cells;
         if(response.headers.get("Content-Type")?.startsWith("application/json")) {
             const preview=await response.json();
@@ -350,6 +353,7 @@
         if(!candidate && signal && !signal.aborted) {
             BICharts.mount(points);
             total=Number(response.headers.get("X-Page-Count"));
+            largePreview=response.headers.get("X-PDF-Background")==="1";
             if(layout) designer.setTableBounds(cells || JSON.parse(response.headers.get("X-Report-Cells")||"{}"),
                 frames,total-layout.pageCount+1);
             const links=JSON.parse(response.headers.get("X-Report-Links")||"[]");

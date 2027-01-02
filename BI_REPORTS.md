@@ -42,7 +42,7 @@ Click once to select a frame, cell or page heading. Double-click a text box or h
 1. Open **Design** and turn on **Auto-adjust** below the ribbon. It applies to the entire report and saves with the layout. Leave it off for manual heights or intentional layering.
 2. Drag the side handles to set the table width. Long names wrap within their columns. Each row gets the height it needs. Objects that share horizontal space move apart vertically. Turn the switch off to set heights manually.
 3. Choose **Open Preview** when a table continues. Design shows the first part of each designed page. Preview and PDF repeat the headings and use the free space on following pages, finishing every table before starting the next designed page. A shorter frame never changes the workbook range.
-4. If one row and its headings cannot fit on a page, widen the column, reduce the font size or move a repeating item. For large datasets, page through the selected **Batch** first. PDF includes the current batch and supports up to 500 pages.
+4. If one row and its headings cannot fit on a page, widen the column, reduce the font size or move a repeating item. Check the selected **Batch** before downloading. PDF includes all its printed pages.
 
 | [Auto-adjust a 1,000-row table](bi-samples/design-auto-adjust.png) | [Move the live date](bi-samples/design-movable-date.png) |
 | --- | --- |
@@ -170,12 +170,13 @@ The samples use fictional data. The default treasury example has three tables. T
 
 ## Run locally
 
-Use the project's activated Python environment. Install Node.js and make sure `node` is on the web process's PATH. The server runs the bundled HyperFormula engine with Node.js to calculate saved workbooks. ReportLab generates the PDF and PDFium renders the preview and JPEG.
+Use the project's activated Python environment. Install Node.js 20+ for the web and worker accounts. If their PATH differs from yours, set `DATACANVAS_NODE=C:/Program Files/nodejs/node.exe` in `.env` or use the actual executable path. Restart both services after changing it. The runtime check calculates a sample formula through both execution paths without connecting to Oracle. ReportLab generates the PDF and PDFium renders the preview and JPEG.
 
 ```powershell
 node --version
 python -m pip install -r requirements.txt -r requirements-etl.txt
 python manage.py migrate
+python manage.py check_bi_runtime
 python manage.py runserver
 ```
 
@@ -282,6 +283,19 @@ Choose **Preview** to check the server-rendered pages without guides. Change pag
 - **Excel · With formulas** exports the workbook sheets with supported formulas and their calculated results. In the treasury example, change `Detail!B4` from 2 to 102. With automatic calculation enabled, `Summary!B2` changes from 2,739 to 2,839. Newer functions may need a recent Excel version. If a formula cannot be exported, the error identifies the cell. Rebuild a generated pivot when a new category appears.
 - **Excel · Values only** keeps the displayed results fixed. Excel downloads contain the sheets and data in the current batches. They do not include the printed page design or a live database connection.
 
+### Download a long PDF
+
+1. Select a batch, confirm the parameters in Preview and choose **Download → PDF**. Reports up to 50 printed pages normally download immediately. Larger exports go to the existing ETL worker. The export uses a snapshot of the selected data and layout.
+2. Open **PDFs** to [watch the page count or cancel](bi-samples/pdf-running.png). Once queued, the report keeps running if you change layers or close the tab. You can have up to three active exports.
+3. Return to BI Reports and choose **PDFs → Download PDF** when the job is [ready](bi-samples/pdf-ready.png). Completed files expire after six hours. Access is checked again on download. If a publication or permission changes, reopen the report and export again.
+
+### Work with a wide table
+
+1. Choose **Datasets → New dataset → Oracle table or view**. Pick the connection, owner and table. The Data layer displays 40 columns at a time. Search by field name to find a column anywhere in the table.
+2. In **Columns**, use **Drop all**, search for a field and click **Keep matches**. Repeat for the fields you need. Changes apply to every matching field across column pages. Clear the search to review the selection before saving.
+3. Choose **Build report**. Use **Edit binding** to select a different set of fields from the saved dataset. For example, a 1,000-column table starting at A1 fits 99 records per workbook batch plus its title and header. Selecting fewer fields leaves room for more records.
+4. Automatic tables that exceed the paper width print in column groups with the first field repeated. In Design or with custom column formatting, choose a smaller range or wider paper to preserve the intended layout.
+
 ## Calculate and summarize
 
 - Choose **Functions** or press **Shift+F3** to browse the bundled formula engine. In the formula bar, press **Tab** to complete a suggested name. Examples include `=TRIM(A2)`, `=VLOOKUP(2,Detail!J11:L15,2,FALSE)` and `=SUMIFS(C4:C10,B4:B10,">100")`. The browser and the PDF renderer use the same calculation engine. Some Excel functions and macros are unavailable.
@@ -304,13 +318,13 @@ These screenshots show the final 100 records of a synthetic two-million-row data
 
 | Scope | Limits |
 | --- | --- |
-| Quick query or pasted data | 10,000 data rows, 100 columns, 100,000 data cells and 4 MiB |
+| Quick query or pasted data | 10,000 data rows, 1,000 columns, 100,000 data cells and 4 MiB |
 | Linked table | Up to 1,000 result rows and 4 MiB per page, up to 50 pivot categories |
 | Workbook | 12 sheets and 12 linked tables in total, 8 MiB of linked results, 100,000 data cells per sheet |
-| Printed report | 100 designed pages, 48 objects including up to 24 tables or charts per designed page, 480 objects per report, 20 color rules per table, 4 MiB of layout settings including images, 500 pages per PDF download |
+| Printed report | 100 designed pages, 48 objects including up to 24 tables or charts per designed page, 480 objects per report, 20 color rules per table, 4 MiB of layout settings including images. No fixed limit on printed PDF pages. |
 | Date range | Up to 3,660 days and 2 GiB of combined row data. Each preview batch contains up to 500 rows or 4 MiB per table. Each day retains the source limits. |
 
-Run migrations when deploying. Start the web service and the existing `python manage.py run_etl_worker` service with the same database and artifact storage. The worker processes one period at a time per worker service. It stores the results under `ETL_ARTIFACT_ROOT/bi-periods` and removes expired results during routine maintenance.
+Run migrations when deploying. Start the web service and the existing `python manage.py run_etl_worker` service with the same database, private artifact storage and `SECRET_KEY`. Each worker has a separate slot for PDF generation and one for date ranges. It stores files under `ETL_ARTIFACT_ROOT/bi-pdfs` and `ETL_ARTIFACT_ROOT/bi-periods` and removes expired results during routine maintenance. Available memory and disk space still constrain large jobs.
 
 For a wide table, choose A3 landscape or print fewer columns. The local development server is for testing. Measure refresh times, disk space and concurrent report use with representative data before deploying.
 
@@ -330,6 +344,8 @@ python -m sql_tests.run_bi_browser
 python -m sql_tests.run_bi_browser --shell
 python -m sql_tests.run_bi_browser --design
 python -m sql_tests.run_bi_browser --charts
+python -m sql_tests.run_bi_browser --wide
+python -m sql_tests.run_bi_browser --pdf
 python -m sql_tests.run_bi_browser --layouts --screenshots "$env:TEMP/bi-layouts"
 python -m sql_tests.run_bi_browser --studio --screenshots "$env:TEMP/bi-screenshots"
 node --test sql_tests/browser_bi_sheet.test.cjs sql_tests/browser_bi_books.test.cjs

@@ -10,7 +10,7 @@
     const editor = $("editor"), bar = $("formula"), name = $("name");
     const tools = root.querySelectorAll("[data-style]");
     const { HyperFormula } = window;
-    const ROWS = 10001, COLS = 100, MAX_CELLS = 100000;
+    const ROWS = 10001, COLS = window.BIFormulaEngine.maxColumns, MAX_CELLS = 100000;
     const HEADER = 26, GUTTER = 48;
     let zoom = 1, rowHeight = 26, baseWidths;
     const numbers = {
@@ -18,10 +18,9 @@
         currency: new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }),
         percent: new Intl.NumberFormat("en-IN", { style: "percent", minimumFractionDigits: 2 }),
     };
-    const columns = Array.from({ length: COLS }, (_, index) => {
-        const prefix = Math.floor(index / 26);
-        return (prefix ? String.fromCharCode(64 + prefix) : "") + String.fromCharCode(65 + index % 26);
-    });
+    const letters = i => (i >= 26 ? letters(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + i % 26);
+    const columns = Array.from({ length: COLS }, (_, index) => letters(index));
+    const columnIndex = new Map(columns.map((label, index) => [label, index]));
     const address = (row, col) => columns[col] + (row + 1);
     let sheets = [], active = 0, sheetId = 0, defaults = {};
     const position = (row, col) => ({ sheet: sheetId, row, col });
@@ -67,10 +66,10 @@
     });
 
     function parse(text) {
-        const parts = /^([A-Z]{1,2})([1-9]\d{0,4})$/.exec(text);
+        const parts = /^([A-Z]{1,3})([1-9]\d{0,4})$/.exec(text);
         if (!parts || Number(parts[2]) > ROWS) return null;
-        const col = columns.indexOf(parts[1]);
-        return col < 0 ? null : position(Number(parts[2]) - 1, col);
+        const col = columnIndex.get(parts[1]);
+        return col == null ? null : position(Number(parts[2]) - 1, col);
     }
 
     function range(a = anchor, b = cursor) {
@@ -87,7 +86,7 @@
 
     function checkShape(rows, cols) {
         if (rows > ROWS || cols > COLS || (rows - 1) * cols > MAX_CELLS) {
-            throw new RangeError("Use up to 10,000 data rows, 100 columns and 100,000 data cells.");
+            throw new RangeError("Use up to 10,000 data rows, 1,000 columns and 100,000 data cells. Select fewer columns or reduce the batch size.");
         }
     }
 
@@ -293,9 +292,10 @@
         editor.hidden = true;
         // Size the grid for the viewport, never allocate a 10,001-row bitmap.
         const hasTables = Object.keys(defaults).length > 0;
+        const used = engine.getSheetDimensions(sheetId).width;
         baseWidths = columns.map((_, col) => {
             let longest = 0;
-            for (let row = 0; row < Math.min(50, source.length); row++) {
+            for (let row = 0; col < used && row < Math.min(50, source.length); row++) {
                 // Use the displayed result rather than the length of a formula.
                 const value = engine.getCellValue(position(row, col));
                 longest = Math.max(longest, String(value?.value ?? value ?? "").length);
@@ -672,7 +672,7 @@
         event.preventDefault();
         const cells = name.value.toUpperCase().trim().split(":").map(parse);
         if (cells.length > 2 || cells.includes(null)) {
-            status("Enter an address between A1 and CV10001.");
+            status("Enter an address between A1 and " + address(ROWS - 1, COLS - 1) + ".");
             name.select();
             return;
         }
@@ -1251,7 +1251,7 @@
     });
     window.BISheet = {
         load, state, values, exportData, resize, finish, loadBook, activate, renamedStates, cellOrigin,
-        parse, address, checkShape, extent, selection: () => rangeName().split(":")[0],
+        parse, address, letters, maxColumns: COLS, checkShape, extent, selection: () => rangeName().split(":")[0],
         selectionRange: () => rangeName(),
         goTo(key) {
             const cells = key.split(":").map(parse);

@@ -427,6 +427,17 @@ Open **Applications → Business Intelligence → Try a daily report** for a pri
 
 To [compare a year of daily figures](BI_REPORTS.md#compare-a-year-of-daily-figures), choose **Design → Chart → Line**, set the date column and use **Add series** for each metric. Hover over any date to read all values together. [View the leap-year example](bi-samples/chart-year-preview.png).
 
+### Wide tables and long PDFs
+
+Start in **BI Reports → Datasets** for Oracle tables with hundreds of fields. [Search and select columns](BI_REPORTS.md#work-with-a-wide-table) across up to 1,000 fields, then page through the rows in Workbook. The data grid displays 40 columns at a time.
+
+Choose **Download → PDF** for every printed page in the current batch. Beyond 50 pages, the ETL worker generates the PDF while you keep working. Open **PDFs** to [check progress](bi-samples/pdf-running.png), cancel a job or [download the finished report](bi-samples/pdf-ready.png) within six hours. There is no fixed PDF page limit.
+
+### Troubleshoot an office installation
+
+- Run `python manage.py check_bi_runtime` under each service account to verify real workbook calculations. If Node.js is missing from a service's PATH, set `DATACANVAS_NODE` in `.env` to the full executable path and restart the web and worker services. [BI setup instructions](BI_REPORTS.md#browser-verification) include browser checks.
+- If switching apps returns **HTTP 405**, note the method, URL path and request ID. Match the ID to the application log to see which view rejected the method. If the response lacks `X-DataCanvas-Request-ID`, check the reverse proxy and server logs too. App pages accept GET and HEAD. Session renewal uses POST to `/session/activity/`. After signing back in, review unsaved work before retrying an action.
+
 ### Using images in a flowchart
 
 Open **Designer**, **Edit flow** or **Edit ER**. Choose **Elements → Image** to pick one or more files, drop them onto the canvas or into a layout, or paste a screenshot with **Ctrl+V**. Signed-in users can use **Drive** beside **Image** to choose an image they can download. A batch is selected together and can be undone in one action.

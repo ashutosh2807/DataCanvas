@@ -3,10 +3,12 @@
 from dataclasses import dataclass
 import re
 
+from .workbook import MAX_COLUMNS
+
 
 # The caller checks every input and output formula against the workbook.
 # Match only the shapes emitted by summarySheet(), including quoted tab names.
-_RANGE = r"(?:[\w.]+|'(?:[^'\\/*?:\[\]]|'')+')![A-Z]{1,2}[1-9]\d{0,4}:[A-Z]{1,2}[1-9]\d{0,4}"
+_RANGE = r"(?:[\w.]+|'(?:[^'\\/*?:\[\]]|'')+')![A-Z]{1,3}[1-9]\d{0,4}:[A-Z]{1,3}[1-9]\d{0,4}"
 _PRESENT = rf'\({_RANGE}<>""\)'
 _MEMBER = re.compile(
     rf'FILTER\((IF\(({_RANGE})="","(\(+blank\)+)",\2\)),({_PRESENT}(?:\+{_PRESENT})*)\)'
@@ -62,12 +64,12 @@ class _Axis:
 def _axis(source, offset=0):
     from xlsxwriter.utility import xl_cell_to_rowcol
 
-    suffix = re.search(r',([1-9]\d{0,3}),[1-9]\d?\)\)?\Z', source)
+    suffix = re.search(r',([1-9]\d{0,3}),[1-9]\d{0,2}\)\)?\Z', source)
     if not suffix:
         return None
     size = int(suffix[1])
     parts = list(_MEMBER.finditer(source))
-    if not parts or len(parts) > 99 or offset and len(parts) != 1:
+    if not parts or len(parts) >= MAX_COLUMNS or offset and len(parts) != 1:
         return None
     items = ",".join(part[0] for part in parts)
     unique = "UNIQUE(" + (f"HSTACK({items})" if len(parts) > 1 else items) + ")"
@@ -87,7 +89,7 @@ def _axis(source, offset=0):
     top, left = xl_cell_to_rowcol(first)
     bottom, _ = xl_cell_to_rowcol(last)
     source_rows = bottom - top + 1
-    if top < 1 or bottom > 10000 or left + len(fields) > 100 or size > source_rows:
+    if top < 1 or bottom > 10000 or left + len(fields) > MAX_COLUMNS or size > source_rows:
         return None
     for i, field in enumerate(fields):
         col = _col(left + i)
@@ -143,7 +145,7 @@ def translate(formulas, values):
     width = pivot.size if pivot else 1
     # Match summaryPlan()'s limits before expanding one anchor into many cells.
     count = rows.size * width
-    if (count > 1000 or start + width > 100 or
+    if (count > 1000 or start + width > MAX_COLUMNS or
             count * rows.source_rows * (len(rows.fields) + start + 2) > 1500000 or
             rows.size >= len(values) or start + width > len(values[0])):
         return {}

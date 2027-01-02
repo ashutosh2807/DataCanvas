@@ -80,6 +80,12 @@ body.bi-workspace { --workspace-gutter: 18px; height: 100dvh; min-height: 0; dis
 #bi-rules summary::before { content:"▸"; }
 #bi-rules details[open] summary::before { content:"▾"; }
 #bi-columns { margin-top:8px; max-height:280px; overflow:auto; border:1px solid var(--line); border-radius:6px; }
+.bi-column-actions,.bi-column-pages { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+#bi-column-actions { margin-top:8px; }
+#bi-column-actions input { flex:1 1 100%; }
+#bi-app :is(.bi-column-actions,.bi-column-pages) button { padding:4px 8px; font-size:12px; }
+#bi-app .bi-column-pages { font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+#bi-app #bi-data .bi-preview > .bi-row:has(.bi-column-pages:not([hidden])) { flex-wrap:wrap; }
 .bi-column { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:6px; padding:8px; }
 .bi-column + .bi-column { border-top:1px solid var(--line); }
 .bi-column > label:first-child { grid-column:1/-1; overflow-wrap:anywhere; }

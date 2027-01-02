@@ -165,7 +165,7 @@ class CleaningTests(SimpleTestCase):
     def test_rejects_malformed_or_oversize_matrices(self):
         for matrix in (
             [], [None], [[]], [["a"], [1, 2]], [["a"], [{}]], [["a"], [float("nan")]],
-            [["a"], ["\udfff"]], [["x"] * 101], [["x"] * 11] * 10_001,
+            [["a"], ["\udfff"]], [["x"] * 1001], [["x"] * 11] * 10_001,
             [["x"], ["é" * (2 * 1024 ** 2)]],
         ):
             with self.assertRaises(ValidationError):

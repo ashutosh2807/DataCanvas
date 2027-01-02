@@ -54,9 +54,10 @@
         // Named constants preserve the original formula and leave text strings,
         // TRUE()/FALSE() and sheet-qualified references untouched.
         return HF.buildFromSheets(data, {
-            licenseKey: "gpl-v3", maxRows: 10001, maxColumns: 100, undoLimit: 0, useColumnIndex: true,
+            licenseKey: "gpl-v3", maxRows: 10001, maxColumns: build.maxColumns, undoLimit: 0, useColumnIndex: true,
         }, [{ name: "TRUE", expression: true }, { name: "FALSE", expression: false }]);
     }
+    build.maxColumns = 1000;
     // Only pass author edits through this function. Imported data, linked
     // tables and native Excel formulas must keep their original semantics.
     // A parameter contributes literal text even when its value starts with "=".

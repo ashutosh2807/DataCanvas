@@ -1,6 +1,6 @@
 from django.shortcuts import render
 from django.utils import timezone
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_safe
 
 from organization.access import can_manage
 from organization.models import Section
@@ -12,7 +12,7 @@ REPORT_DATE_SQL = "SELECT CAST(:p_repdt AS DATE) AS returned_date\nFROM DUAL"
 
 
 @flow_access
-@require_GET
+@require_safe
 def walkthrough(request):
     return render(request, "etl/walkthrough.html", {
         "section": "flow",

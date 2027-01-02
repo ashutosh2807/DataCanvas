@@ -1,7 +1,13 @@
 // Dashboard-only grants are materialized in a bounded child process. No user
 // script is evaluated. Use the same local formula engine as the canvas.
 "use strict";
-const build = require("../static/bi-formulas.js");
+let build;
+try {
+    build = require("../static/bi-formulas.js");
+} catch {
+    // The parent returns a targeted installation diagnostic. Never send an
+    // engine stack trace or workbook contents to a report reader.
+}
 
 function render({book, data, sheet, parameterLabels}) {
     const editInput = build.editInput(parameterLabels);
@@ -32,7 +38,8 @@ function render({book, data, sheet, parameterLabels}) {
         return tabs.map(tab => {
             const index = engine.getSheetId(tab.name);
             const {width, height} = engine.getSheetDimensions(index);
-            if (height * width > 100100) throw new Error("The formula range is too large.");
+            // The first row is the header, matching workbook.check_shape().
+            if ((height - 1) * width > 100000) return null;
             return engine.getSheetValues(index).map(row => row.map(v => v?.value ?? v));
         });
     } finally {
@@ -40,11 +47,20 @@ function render({book, data, sheet, parameterLabels}) {
     }
 }
 
-if (process.argv.includes("--stream")) {
-    // The period worker submits one line, waits for one reply, then advances the date.
-    const input = require("node:readline").createInterface({input: process.stdin, crlfDelay: Infinity});
-    input.on("line", line => process.stdout.write(JSON.stringify(render(JSON.parse(line))) + "\n"));
-} else {
-    const input = require("node:fs").readFileSync(0, "utf8");
-    process.stdout.write(JSON.stringify(render(JSON.parse(input))));
+function calculate(line) {
+    if (!build) return '{"error":"assets"}';
+    try {
+        const sheets = render(JSON.parse(line));
+        if (sheets.includes(null)) return '{"error":"range"}';
+        const output = JSON.stringify(sheets);
+        return Buffer.byteLength(output) < 64 * 1024 ** 2 ? output : '{"error":"output"}';
+    } catch (error) {
+        if (error instanceof RangeError && /parameter text/.test(error.message)) return '{"error":"parameters"}';
+        return '{"error":"workbook"}';
+    }
 }
+
+// Both a single piped request (EOF) and a sequence of daily requests use the
+// same asynchronous pipe reader. A period sends one JSON line at a time.
+const input = require("node:readline").createInterface({input: process.stdin, crlfDelay: Infinity});
+input.on("line", line => process.stdout.write(calculate(line) + "\n"));

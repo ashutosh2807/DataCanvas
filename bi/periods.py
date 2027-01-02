@@ -174,9 +174,9 @@ def _batches(item, grant, user, result, spec):
             return
         query = parameters.bind_block(block, i, item.source.get("parameters", []), result["parameterValues"])
         start = block.get("offset", 0)
-        length = block.get("limit", 100)
+        length = actual.get("limit", 100)
         for offset in range(start+length, actual["total"], length):
-            page = datasets.read_dataset(item.owner, {**query, "offset": offset, "version": actual["version"]},
+            page = datasets.read_dataset(item.owner, {**query, "offset": offset, "limit": length, "version": actual["version"]},
                                          viewer=user, reuse=True, scope=grant.scope or None if grant else None)
             for row in page["data"][1:]:
                 yield row[left-c+1:right-c+1]
@@ -224,7 +224,7 @@ def _collect(job, db, running, item, grant, renderer):
                 if spec["sheet"] >= len(matrices):
                     raise ValidationError("Select an existing worksheet for the chart.")
                 matrix = matrices[spec["sheet"]]
-                extent = printing.region(spec["range"]) if spec.get("range") else (0, 0, len(matrix), 100)
+                extent = printing.region(spec["range"]) if spec.get("range") else (0, 0, len(matrix), workbook.MAX_COLUMNS)
                 heading, daily = charts.chart_data(spec, matrix, extent, day=day, additional=batches)
                 labels = heading[1:]
                 records = (row[1:] for row in daily)

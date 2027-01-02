@@ -281,6 +281,18 @@ html[data-theme] .site-nav .theme-options { background: var(--surface); border-c
 }
 
 .message-stack { top: calc(var(--workspace-header-height) + 10px); }
+#session-warning:not([hidden]) {
+    position: fixed; z-index: 400; right: 12px; bottom: 12px;
+    display: flex; align-items: center; gap: 8px;
+    width: min(415px, calc(100vw - 24px)); padding: 12px;
+    font: 14px/1.45 var(--workspace-font); color: var(--ink);
+    background: var(--surface); border: 1px solid var(--line);
+    border-left: 4px solid #d88b21; border-radius: 6px; box-shadow: var(--shadow);
+}
+#session-warning button {
+    flex: none; width: 32px; height: 32px; padding: 0; cursor: pointer;
+    color: inherit; background: none; border: 0; font-size: 20px;
+}
 
 .button:not(.button-outline) {
     border-radius: 8px;

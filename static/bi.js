@@ -475,7 +475,7 @@
     $("profile").onchange = sourceChange;
     $("sql").oninput = e => { if (e.isTrusted) sourceChange(); };
     $("binds").oninput = e => e.target.matches("[type=checkbox],.bi-bind-alias") ? mark() : sourceChange();
-    $("rules").oninput = rulesChange;
+    $("rules").oninput = event => { if (event.target !== $("column-search")) rulesChange(); };
     $("drive").onclick = () => QueryCanvasDrive.show({
         mode:"open",kind:"sql",onOpen(file) {
             $("sql").value = file.content;
@@ -541,9 +541,10 @@
         await detect();
         if (!$("binds").children.length) notice("This query has no bind variables.");
     });
+    let columnRules = new Map();
     function addFilter(spec = {}) {
         const line = el("div",null,{class:"bi-filter"});
-        const options = [...$("columns").children].map(c => [c.dataset.name,c.dataset.name]);
+        const options = [...columnRules.keys()].map(name => [name, name]);
         const col = select(options,spec.column,"Filter column");
         const op = select([["eq","Equals"],["ne","Excludes"],["contains","Contains"],["gt","Above"],
             ["lt","Below"],["not_empty","Not empty"]],spec.op,"Comparison");
@@ -556,15 +557,16 @@
         line.append(col,op,input,remove);
         $("filters").append(line);
     }
-    function drawRules(names, rules = {}) {
-        $("rules").hidden = !names?.length;
+    function columnTitle() {
+        const kept = [...columnRules.values()].filter(c => !c.drop).length;
+        $("column-title").textContent = "Columns · " + kept + " of " + columnRules.size + " kept";
+    }
+    function showColumns(names) {
         $("columns").replaceChildren();
-        $("filters").replaceChildren();
-        $("distinct").checked = !!rules.distinct;
-        if (!names?.length) return;
-        $("column-title").textContent = "Columns · " + names.length;
+        $("columns").scrollTop=0;
+        if (!names.length && columnRules.size) $("columns").append(el("small", "No matching columns."));
         for (const name of names) {
-            const spec = rules.columns?.find(c => c.name === name) || {};
+            const spec = columnRules.get(name);
             const line = el("div",null,{class:"bi-column"});
             line.dataset.name = name;
             const rename = el("input",null,{placeholder:name,"aria-label":"Rename "+name,maxlength:160});
@@ -572,17 +574,34 @@
             const type = select([["keep","Original"],["text","Text"],["number","Number"],["date","Date"]],
                 spec.type,name+" data type");
             line.append(box(name,!spec.drop),rename,type,box("Trim",spec.trim));
+            line.oninput = () => {
+                const [keep,,trim] = line.querySelectorAll("input");
+                Object.assign(spec,{drop:!keep.checked, rename:rename.value, trim:trim.checked, type:type.value});
+                columnTitle();
+            };
             $("columns").append(line);
         }
+    }
+    const showRules = BIColumns.editor($("column-actions"), $("column-search"), showColumns, (matches, drop)=>{
+        for (const name of matches) columnRules.get(name).drop = drop;
+        for (const line of $("columns").querySelectorAll(".bi-column")) line.querySelector("input").checked = !drop;
+        columnTitle();
+        rulesChange();
+    });
+    function drawRules(names, rules = {}) {
+        $("rules").hidden = !names?.length;
+        $("filters").replaceChildren();
+        $("distinct").checked = !!rules.distinct;
+        const specs = new Map((rules.columns || []).map(c => [c.name, c]));
+        columnRules = new Map((names || []).map(name => [name, {name, ...specs.get(name)}]));
+        $("column-search").value="";
+        showRules(names || []);
+        columnTitle();
         for (const spec of rules.filters || []) addFilter(spec);
     }
     function readRules() {
         return {
-            columns:[...$("columns").children].map(line => {
-                const [keep,rename,trim] = line.querySelectorAll("input");
-                return {name:line.dataset.name,drop:!keep.checked,rename:rename.value,trim:trim.checked,
-                    type:line.querySelector("select").value};
-            }),
+            columns:[...columnRules.values()].map(spec=>({...spec})),
             filters:[...$("filters").children].map(line => {
                 const [col,op] = line.querySelectorAll("select");
                 return {column:col.value,op:op.value,value:line.querySelector("input").value};
@@ -592,7 +611,7 @@
     }
     $("add-filter").onclick = () => { addFilter(); rulesChange(); };
     $("reset").onclick = () => {
-        drawRules([...$("columns").children].map(c => c.dataset.name));
+        drawRules([...columnRules.keys()]);
         rulesChange();
     };
     $("data-table").onchange=()=>{
@@ -881,8 +900,9 @@
     document.addEventListener("click",event => {
         if (!$("export").contains(event.target)) $("export").open = false;
     });
+    const pdfs=BIExports({api,notice,base});
     for (const button of $("export").querySelectorAll("button")) {
-        button.onclick = () => task("Creating download…",async () => {
+        const download=async () => {
             $("export").open = false;
             if(BIParameters.pending()) throw new Error("Apply or reset the changed parameters before downloading.");
             if(sheetReady && !BIBooks.finish()) throw new Error("Finish editing the worksheet before downloading.");
@@ -895,12 +915,23 @@
             const body = {format,id:current.id,revision:current.revision,name:$("name").value || current.name};
             const blob = format==="xlsx" ? await api("export/",{...body,excelMode:formulas?"formulas":"values",
                 sheets:BIBooks.all(formulas)},"POST",true) : await BIPrint.download(format);
+            if(format==="pdf" && blob.status==="queued") return pdfs.add(blob);
             const suffix = format==="xlsx" ? (formulas ? " - formulas" : " - values") : "";
             const link = el("a",null,{href:URL.createObjectURL(blob),download:body.name+suffix+"."+format});
             link.click();
             setTimeout(() => URL.revokeObjectURL(link.href),30000);
             notice("Download ready.");
-        });
+        };
+        // Only lock the submission button. The request already contains a
+        // snapshot, so users can switch reports or edit while it runs.
+        button.onclick = button.dataset.export!=="pdf" ? () => task("Creating download…",download) : async ()=>{
+            if(button.disabled) return;
+            button.disabled=true;
+            notice("Preparing PDF… You can keep working.");
+            try { await download(); }
+            catch(error) { notice(error.message,"bi-failure"); }
+            finally { button.disabled=false; }
+        };
     }
     task("Opening BI Reports…",async () => {
         await reloadList();

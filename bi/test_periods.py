@@ -12,7 +12,7 @@ from openpyxl import load_workbook
 from organization.access import issue_assignment
 from organization.models import Role, Section
 
-from . import datasets, expressions, periods, printing
+from . import datasets, expressions, pdf_exports, periods, printing
 from .models import PeriodRun
 from .test_printing import page_texts
 
@@ -78,6 +78,12 @@ class PeriodTests(TestCase):
         for text in ("REP-DATE","REPORT_DATE","2024-02-29","Prior day 29-02-2024","East"):
             self.assertIn(text,page)
         self.assertNotIn("West",page)
+        export = self.post("print", {**report, "background": True}, True, 202).json()
+        pdf_exports.process(pdf_exports.claim())
+        file = self.member.get(reverse("bi:pdf_file", args=[export["id"]]))
+        self.assertEqual(file.status_code, 200)
+        self.addCleanup(file.close)
+        self.assertEqual(" ".join(page_texts(b"".join(file.streaming_content))), page)
         self.post("print",report,status=403)
         path = reverse("bi:granular",args=[self.pk,job.pk])
         response = self.member.get(path)

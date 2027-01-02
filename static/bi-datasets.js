@@ -15,7 +15,8 @@
     const visible = view => !$(view).hidden;
     const count = n => n.toLocaleString();
     let items = [], selected, draft, dirty, busy, poll, epoch = 0;
-    let offset = 0;
+    let offset = 0, firstColumn = 0, previewData = [];
+    const moveColumns = BIColumns.pager($("column-pages"), drawPage);
 
     async function request(url, body, method = body ? "POST" : "GET") {
         const response = await fetch(url, {
@@ -210,6 +211,8 @@
     }
     async function preview(item) {
         selected = item;
+        previewData = [];
+        firstColumn = moveColumns(0);
         $("table").replaceChildren();
         show(item ? "preview" : "empty");
         if (!item) return;
@@ -240,7 +243,13 @@
             item.status === "running" ? "Preparing rows in the background…" : item.error || "Could not prepare this dataset.";
         $("job").textContent = status + (item.version ? " Showing the last published version." : "");
         $("pager").hidden = !item.version;
-        if (item.version) await page(0);
+        if (item.version) {
+            // Match the server's cell budget so the next offset never skips rows.
+            const limit = $("limit");
+            for (const option of limit.options) option.disabled = Number(option.value) * item.columns.length > 100000;
+            if (limit.selectedOptions[0].disabled) limit.value = "100";
+            await page(0);
+        }
     }
     async function page(start) {
         const limit = Number($("limit").value);
@@ -248,7 +257,8 @@
         $("range").textContent = "";
         $("back").disabled = $("next").disabled = $("page").disabled = true;
         const result = await read({id:selected.id, version:selected.version, offset:start, limit});
-        const [headers, ...rows] = result.data;
+        previewData = result.data;
+        const [headers, ...rows] = previewData;
         offset = result.offset;
         const total = result.total;
         const pages = Math.max(1, Math.ceil(total / limit));
@@ -260,9 +270,16 @@
         $("next").disabled = offset + rows.length >= total;
         $("range").textContent = (rows.length ? count(offset + 1) + "–" + count(offset + rows.length) +
             " of " : "") + count(total) + " rows · " + headers.length + " columns";
+        drawPage(firstColumn);
+    }
+    function drawPage(index) {
+        if (!previewData.length) return;
+        const [headers, ...rows] = previewData;
+        firstColumn = moveColumns(headers.length, index);
+        const lastColumn = firstColumn + BIColumns.width;
         const head = node("thead"), body = node("tbody");
         const heading = head.insertRow();
-        for (const name of ["#", ...headers]) {
+        for (const name of ["#", ...headers.slice(firstColumn, lastColumn)]) {
             const cell = node("th", name);
             cell.scope = "col";
             cell.title = name;
@@ -273,13 +290,13 @@
             const index = node("th", count(offset + i + 1));
             index.scope = "row";
             tr.append(index);
-            for (const value of row) {
+            for (const value of row.slice(firstColumn, lastColumn)) {
                 const td = node("td", value ?? "null", value == null ? "ds-null" : typeof value === "number" ? "ds-number" : "");
                 if (typeof value === "string") td.title = value;
                 tr.append(td);
             }
         });
-        $("table").append(head, body);
+        $("table").replaceChildren(head, body);
         $("table").parentElement.scrollTo(0, 0);
     }
     const go = number => run("Loading rows…", () => page(number * Number($("limit").value)));
@@ -664,7 +681,7 @@
     };
     function drawComputed() {
         $("computed-rows").replaceChildren();
-        $("add-computed").disabled = draft.computed.length >= 20 || headings().length >= 100;
+        $("add-computed").disabled = draft.computed.length >= 20;
         draft.computed.forEach((row, index) => {
             const line = node("div", null, "ds-line");
             const names = headings(index), literal = Object.hasOwn(row, "value");
@@ -702,11 +719,22 @@
         const names = headings();
         draft.computed.push({name:"", left:names[0], op:"+", right:names[1] || names[0]});
     });
+    const editColumns = BIColumns.editor($("column-actions"), $("column-search"), drawColumnRows, (matches, drop) => {
+        dirty = true;
+        for (const name of matches) {
+            const spec = draft.columns.get(name) || {name};
+            spec.drop = drop;
+            draft.columns.set(name, spec);
+        }
+        for (const line of $("column-rows").querySelectorAll(".ds-line")) line.querySelector("input").checked = !drop;
+        summary();
+    });
     function drawColumns() {
-        const find = $("column-search").value.trim().toLowerCase();
+        editColumns(headings());
+    }
+    function drawColumnRows(names) {
         $("column-rows").replaceChildren();
-        for (const name of headings()) {
-            if (!name.toLowerCase().includes(find)) continue;
+        for (const name of names) {
             const spec = draft.columns.get(name) || {name};
             draft.columns.set(name, spec);
             const line = node("div", null, "ds-line");
@@ -724,7 +752,6 @@
         }
         if (!$("column-rows").childElementCount) $("column-rows").append(node("small", "No matching columns."));
     }
-    $("column-search").oninput = drawColumns;
     function drawFilters() {
         $("filter-rows").replaceChildren();
         $("add-filter").disabled = draft.filters.length >= 100;
@@ -749,7 +776,7 @@
         const name = $("input-name").value.trim();
         if (!name) throw new Error("Enter a dataset name.");
         const names = headings();
-        if (names.length > 100) throw new Error("Use up to 100 columns including joins and calculations.");
+        if (joined().length > 2000) throw new Error("Use up to 2,000 columns across joined sources. Narrow a source first.");
         draft.joins.forEach((j, i) => {
             if (!joined(i).includes(j.left) || !byId(j.id)?.columns.includes(j.right))
                 throw new Error("Check the keys in join " + (i + 1) + ".");
@@ -763,7 +790,9 @@
         });
         if (draft.filters.some(filter => !names.includes(filter.column))) throw new Error("Check the filter columns.");
         const columns = names.map(n => draft.columns.get(n)).filter(c => c && (c.trim || c.rename || c.drop || (c.type && c.type !== "keep")));
-        if (names.length && columns.filter(c => c.drop).length === names.length) throw new Error("Keep at least one column.");
+        const kept = names.length - columns.filter(c => c.drop).length;
+        if (names.length && !kept) throw new Error("Keep at least one column.");
+        if (kept > BIFormulaEngine.maxColumns) throw new Error("Keep up to 1,000 columns. Open Columns to drop the ones you don't need.");
         const rules = {columns, filters:draft.filters, computed:draft.computed, distinct:$("distinct").checked};
         return {name, source:sourceConfig(), version:draft.version, rules, joins:draft.joins};
     }

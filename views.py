@@ -8,7 +8,6 @@ from uuid import UUID
 from django import forms
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login, logout, password_validation
-from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm, UsernameField
 from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.contrib.auth.views import redirect_to_login
@@ -93,8 +92,9 @@ def login_view(request):
 
 
 @require_POST
-@login_required
 def logout_view(request):
+    if not request.user.is_authenticated:
+        return redirect("home")
     logout(request)
     messages.success(request, "Signed out successfully.")
     return redirect("home")

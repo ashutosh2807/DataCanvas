@@ -106,7 +106,7 @@
             </div>
             <div class="book-placement">
                 <label>Table title<input id="book-title" maxlength="120" required></label>
-                <label>Starting cell<input id="book-anchor" required maxlength="7" placeholder="A2" spellcheck="false"></label>
+                <label>Starting cell<input id="book-anchor" required maxlength="8" placeholder="A2" spellcheck="false"></label>
                 <label>First row<input id="book-offset" type="number" required min="1" value="1"></label>
                 <label>Rows per batch<input id="book-limit" type="number" required min="1" max="1000" value="1000"></label>
             </div>
@@ -116,6 +116,7 @@
                 <details>
                     <summary id="book-columns-title">Columns</summary>
                     <div class="book-actions">
+                        <input id="book-column-search" type="search" placeholder="Find a column" aria-label="Find table columns">
                         <button type="button" id="book-select-all">Select all</button>
                         <button type="button" id="book-select-none">Clear selection</button>
                     </div>
@@ -125,6 +126,7 @@
             </div>
             <div id="book-summary" hidden>
                 <strong>Group rows by</strong>
+                <input id="book-group-search" type="search" placeholder="Find a group column" aria-label="Find group columns">
                 <div class="book-choices" id="book-group"></div>
                 <div class="book-pair">
                     <label>Aggregation

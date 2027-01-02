@@ -17,14 +17,14 @@ from django.utils import timezone
 from django.utils.http import content_disposition_header
 from django.utils.text import get_valid_filename
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_safe
 
 from drive.models import WorkspaceAssignment
 from organization.access import can_access, can_manage, can_manage_bi_data
 from organization.models import Section
 
-from . import bindings, ingest, periods, printing, reporting, report_inputs, workbook
-from .models import PeriodRun, PersonalView, Report, ReportAccess, ReportVersion
+from . import bindings, ingest, pdf_exports, periods, printing, reporting, report_inputs, workbook
+from .models import PDFExport, PeriodRun, PersonalView, Report, ReportAccess, ReportVersion
 
 
 SAMPLE = [
@@ -37,7 +37,7 @@ SAMPLE = [
 
 @never_cache
 @login_required
-@require_GET
+@require_safe
 def workspace(request):
     if not can_access(request.user, Section.BI):
         raise PermissionDenied
@@ -63,7 +63,8 @@ def api(*methods, author=False):
             if not request.user.is_authenticated:
                 return JsonResponse({"error": "Sign in to use BI Reports."}, status=401)
             if request.method not in methods:
-                return JsonResponse({"error": "Unsupported action."}, status=405)
+                return JsonResponse({"error": "Unsupported action."}, status=405,
+                                    headers={"Allow": ", ".join(methods)})
             try:
                 if (not can_access(request.user, Section.BI)
                         or author and not can_manage_bi_data(request.user)):
@@ -579,6 +580,43 @@ def granular(request, body, report_id, job_id):
     return FileResponse(file, as_attachment=True, filename=f"Daily rows {job.inputs['from']} to {job.inputs['to']}.xlsx")
 
 
+def pdf_status(job):
+    return {"id": job.pk, "name": job.name, "status": job.status, "pages": job.pages,
+            "error": job.error, "created": job.created, "expires": job.updated + pdf_exports.TTL}
+
+
+def available_pdfs(user):
+    return PDFExport.objects.filter(user=user).filter(
+        Q(status="running") | Q(updated__gte=timezone.now()-pdf_exports.TTL))
+
+
+@api("GET")
+def pdf_jobs(request, body):
+    jobs = available_pdfs(request.user).order_by("-created")
+    return JsonResponse({"jobs": [pdf_status(job) for job in jobs[:50]]})
+
+
+@api("DELETE")
+def pdf_remove(request, body, job_id):
+    removed, _ = available_pdfs(request.user).filter(pk=job_id).delete()
+    if not removed:
+        return JsonResponse({"error": "The PDF is no longer available."}, status=404)
+    return JsonResponse({"removed": True})
+
+
+@api("GET")
+def pdf_file(request, body, job_id):
+    job = available_pdfs(request.user).filter(pk=job_id, status="ready").first()
+    if not job:
+        return JsonResponse({"error": "The PDF is unavailable or expired."}, status=404)
+    pdf_exports.verify(job, request.user)
+    try:
+        file = job.path.open("rb")
+    except OSError:
+        raise ValidationError("The PDF file is missing. Export the report again.") from None
+    return FileResponse(file, as_attachment=True, filename=job.name+".pdf", content_type="application/pdf")
+
+
 @api("POST")
 def print_report(request, body):
     """Preview and download use one layout and the same permission checks."""
@@ -587,6 +625,7 @@ def print_report(request, body):
         raise ValidationError("Choose a supported report format.")
     draft = body.get("draft")
     combined = None
+    item = grant = view = None
     if body.get("version") is not None and (type(body["version"]) is not int
             or body["version"] < 1 or body.get("view")):
         raise ValidationError("Choose a saved report version.")
@@ -666,10 +705,20 @@ def print_report(request, body):
     chart_points = [] if fmt == "preview" and body.get("interactive") is True else None
     cell_bounds = {} if draft and fmt == "preview" and options.get("layout") == "design" else None
     layout_info = {} if cell_bounds is not None and chart_points is not None and options.get("autoAdjust") else None
-    content, pages = printing.render(name, matrices, options, limited=limited, links=links,
-                                     parameters=labels, tables=combined, references=references, cell_bounds=cell_bounds,
-                                     preview_page=None if fmt == "pdf" else body.get("page", 1),
-                                     chart_points=chart_points, layout_info=layout_info)
+    inputs = dict(limited=limited, parameters=labels, tables=combined,
+                  references={k: references[k] for k in ("sheetNames", "datasetRefs") if k in references})
+    try:
+        # A known large preview can skip inline rendering entirely. If the
+        # layout changed, stop at the threshold instead of trusting the browser.
+        if fmt == "pdf" and body.get("background") is True:
+            raise pdf_exports.BackgroundRequired
+        content, pages = printing.render(name, matrices, options, **inputs, links=links, cell_bounds=cell_bounds,
+                                         preview_page=None if fmt == "pdf" else body.get("page", 1),
+                                         chart_points=chart_points, layout_info=layout_info,
+                                         progress=pdf_exports.inline_page if fmt == "pdf" else None)
+    except pdf_exports.BackgroundRequired:
+        job = pdf_exports.enqueue(request.user, item, grant, view, body.get("version"), name, matrices, options, inputs)
+        return JsonResponse(pdf_status(job), status=202)
     mime = {"pdf": "application/pdf", "jpeg": "image/jpeg", "preview": "image/png"}[fmt]
     if fmt != "pdf":
         content = printing.raster(content, 1, fmt == "jpeg")
@@ -681,6 +730,8 @@ def print_report(request, body):
     else:
         response = HttpResponse(content, content_type=mime)
     response["X-Page-Count"] = str(pages)
+    if fmt == "preview" and pages > pdf_exports.INLINE_PAGES:
+        response["X-PDF-Background"] = "1"
     if fmt == "preview" and links:
         response["X-Report-Links"] = json.dumps(links, separators=(",", ":"))
     if cell_bounds and layout_info is None:

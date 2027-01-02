@@ -4,12 +4,12 @@
 {% block body_class %}bi-workspace{% endblock %}
 {% block page_styles %}
 <link rel="stylesheet" href="{% static 'sql-line-numbers.css' %}">
-<link rel="stylesheet" href="{% static 'bi.css' %}">
+<link rel="stylesheet" href="{% static 'bi.css' %}?v=2">
 <link rel="stylesheet" href="{% static 'bi-sheet.css' %}">
 <link rel="stylesheet" href="{% static 'bi-page.css' %}?v=3">
-<link rel="stylesheet" href="{% static 'bi-books.css' %}">
+<link rel="stylesheet" href="{% static 'bi-books.css' %}?v=2">
 <link rel="stylesheet" href="{% static 'bi-datasets.css' %}">
-<link rel="stylesheet" href="{% static 'bi-print.css' %}">
+<link rel="stylesheet" href="{% static 'bi-print.css' %}?v=2">
 <link rel="stylesheet" href="{% static 'bi-designer.css' %}?v=3">
 <link rel="stylesheet" href="{% static 'bi-layouts.css' %}">
 <link rel="stylesheet" href="{% static 'bi-table-styles.css' %}">
@@ -21,29 +21,31 @@
 <link rel="stylesheet" href="{% static 'bi-charts.css' %}?v=3">
 <script defer src="{% static 'sql-line-numbers.js' %}"></script>
 <script defer src="{% static 'bi-vendor/hyperformula.full.min.js' %}"></script>
-<script defer src="{% static 'bi-formulas.js' %}"></script>
+<script defer src="{% static 'bi-formulas.js' %}?v=2"></script>
+<script defer src="{% static 'bi-columns.js' %}"></script>
 <script defer src="{% static 'bi-report-zoom.js' %}"></script>
-<script defer src="{% static 'bi-sheet.js' %}?v=2"></script>
+<script defer src="{% static 'bi-sheet.js' %}?v=3"></script>
 <script defer src="{% static 'bi-charts.js' %}?v=3"></script>
 <script defer src="{% static 'bi-page.js' %}?v=4"></script>
 <script defer src="{% static 'bi-model.js' %}"></script>
-<script defer src="{% static 'bi-datasets.js' %}"></script>
-<script defer src="{% static 'bi-books.js' %}?v=3"></script>
+<script defer src="{% static 'bi-datasets.js' %}?v=2"></script>
+<script defer src="{% static 'bi-books.js' %}?v=4"></script>
 <script defer src="{% static 'bi-office-colors.js' %}"></script>
 <script defer src="{% static 'bi-table-themes.js' %}"></script>
-<script defer src="{% static 'bi-cell-styles.js' %}"></script>
-<script defer src="{% static 'bi-cell-picker.js' %}"></script>
+<script defer src="{% static 'bi-cell-styles.js' %}?v=2"></script>
+<script defer src="{% static 'bi-cell-picker.js' %}?v=2"></script>
 <script defer src="{% static 'bi-table-styles.js' %}"></script>
 <script defer src="{% static 'bi-manual-table.js' %}"></script>
 <script defer src="{% static 'bi-bank-pages.js' %}"></script>
 <script defer src="{% static 'bi-layouts.js' %}?v=2"></script>
 <script defer src="{% static 'bi-designer.js' %}?v=4"></script>
-<script defer src="{% static 'bi-print.js' %}?v=4"></script>
-<script defer src="{% static 'bi-data.js' %}"></script>
+<script defer src="{% static 'bi-print.js' %}?v=5"></script>
+<script defer src="{% static 'bi-pdf.js' %}"></script>
+<script defer src="{% static 'bi-data.js' %}?v=2"></script>
 <script defer src="{% static 'bi-parameters.js' %}"></script>
 <script defer src="{% static 'bi-bindings.js' %}?v=2"></script>
 <script defer src="{% static 'bi-period.js' %}?v=2"></script>
-<script defer src="{% static 'bi.js' %}"></script>
+<script defer src="{% static 'bi.js' %}?v=3"></script>
 {% endblock %}
 {% block content %}
 <div id="bi-app" data-api="{% url 'business_intelligence' %}" data-author="{{ author|yesno:'1,0' }}" data-user-id="{{ request.user.pk }}">
@@ -76,6 +78,17 @@
             <button id="bi-new-view">New view</button>
             <button class="bi-primary" id="bi-save">Save report</button>
         </div>
+        <button id="bi-pdf-toggle" class="bi-icon" title="PDF exports" aria-controls="bi-pdf-tray" aria-expanded="false" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 14v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5"/></svg>
+            PDFs <span id="bi-pdf-count"></span>
+        </button>
+        <aside id="bi-pdf-tray" aria-label="PDF exports" hidden>
+            <div class="bpdf-title"><strong>PDF exports</strong>
+                <button type="button" id="bi-pdf-close" aria-label="Hide PDF exports">×</button>
+            </div>
+            <div id="bi-pdf-jobs"></div>
+            <div id="bi-pdf-info" role="status"></div>
+        </aside>
         <button id="bi-focus" class="bi-icon" aria-label="Focus mode" title="Focus mode" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6"/></svg></button>
     </header>
     {% include 'bi/parameters.html' %}
@@ -131,11 +144,14 @@
                     <button id="bi-run" class="bi-primary" {% if not profiles %}disabled{% endif %}>Run query</button>
                 </div>
                 <button id="bi-make-dataset">Create reusable dataset</button>
-                <small>Quick queries support 10,000 rows, 100 columns, 100,000 cells and 4 MiB. Use Datasets for large queries, joins and calculated columns.</small>
+                <small>Quick queries support 10,000 rows, 1,000 columns, 100,000 cells and 4 MiB. For larger results, create a reusable dataset and choose columns before loading rows.</small>
                 <div id="bi-rules" hidden>
                     <div class="bi-row"><h2>Clean data</h2><button id="bi-reset">Reset rules</button></div>
                     <details open>
                         <summary id="bi-column-title">Columns</summary>
+                        <div id="bi-column-actions" class="bi-column-actions">
+                            <input type="search" id="bi-column-search" aria-label="Find source columns" placeholder="Find a column">
+                        </div>
                         <div id="bi-columns"></div>
                     </details>
                     <div class="bi-row"><strong>Filters</strong><button id="bi-add-filter">+ Add filter</button></div>
@@ -151,6 +167,7 @@
                         <select id="bi-data-table" hidden aria-label="Data table"></select>
                         <small id="bi-count"></small>
                     </div>
+                    <div id="bi-column-pages" class="bi-column-pages" hidden></div>
                     <div class="bi-paging">
                         <button id="bi-back" aria-label="Previous rows">‹</button>
                         <span id="bi-range"></span>

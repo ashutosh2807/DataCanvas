@@ -12,6 +12,9 @@ test("Public pages fit the window and leave the app workspaces independent", {
     p.setDefaultTimeout(9000);
     const errors=[];
     p.on("pageerror",e=>errors.push(e.message));
+    p.on("response",response=>{
+        if(response.status()===405) errors.push(response.request().method()+" "+new URL(response.url()).pathname);
+    });
     p.on("request",r=>{
         if(/^https?:/.test(r.url()) && new URL(r.url()).origin!==env.DATACANVAS_URL) errors.push("External request");
     });
@@ -39,10 +42,13 @@ test("Public pages fit the window and leave the app workspaces independent", {
     }
     await p.setViewportSize({width:1440,height:925});
     await go("/login?next=/business-intelligence/");
-    await p.fill("#username",env.DATACANVAS_PROCEDURE_TEST_USER);
-    await p.fill("#password",env.DATACANVAS_PROCEDURE_TEST_PASSWORD);
-    await p.click(".auth-card button[type=submit]");
-    await p.waitForURL(env.DATACANVAS_URL+"/business-intelligence/",{waitUntil:"load"});
+    const signIn=async destination=>{
+        await p.fill("#username",env.DATACANVAS_PROCEDURE_TEST_USER);
+        await p.fill("#password",env.DATACANVAS_PROCEDURE_TEST_PASSWORD);
+        await p.click(".auth-card button[type=submit]");
+        await p.waitForURL(env.DATACANVAS_URL+destination,{waitUntil:"load"});
+    };
+    await signIn("/business-intelligence/");
     await p.waitForSelector("#bi-app");
     assert.equal(await p.locator(".site-footer").count(),0);
     assert.equal((await p.locator(".site-header").boundingBox()).height,45);
@@ -50,5 +56,28 @@ test("Public pages fit the window and leave the app workspaces independent", {
         await go(path);
         assert.equal(await p.locator('.site-footer,script[src*="brand.js"]').count(),0);
     }
+    // Exercise actual menu clicks and the activity request triggered by each
+    // interaction. A direct page.goto alone doesn't cover this path.
+    const switchApp=async path=>{
+        await p.click(".upcoming-nav summary");
+        await p.click('.upcoming-nav a[href="'+path+'"]');
+    };
+    for(let round=0;round<3;round++) {
+        for(const path of ["/data-desk/","/flow-manager/","/business-intelligence/"]) {
+            await switchApp(path);
+            await p.waitForURL(env.DATACANVAS_URL+path,{waitUntil:"load"});
+            assert.equal(await p.locator(".upcoming-nav a[aria-current=page]").getAttribute("href"),path);
+        }
+    }
+    await p.context().clearCookies({name:env.SESSION_COOKIE_NAME || "sessionid"});
+    await p.keyboard.press("Tab");
+    await p.waitForSelector("#session-warning");
+    assert.match(await p.locator("#session-warning").textContent(),/expired/i);
+    await p.click("#session-warning button");
+    assert.ok(await p.locator("#session-warning").isHidden());
+    await switchApp("/data-desk/");
+    await p.waitForURL(url=>url.pathname==="/login");
+    assert.equal(new URL(p.url()).searchParams.get("next"),"/data-desk/");
+    await signIn("/data-desk/");
     assert.deepEqual(errors,[]);
 });

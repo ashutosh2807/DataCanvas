@@ -16,7 +16,7 @@ from django.http import FileResponse, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_safe
 
 from drive.models import Kind
 from drive.policy import DrivePolicy
@@ -93,10 +93,13 @@ def api(*methods):
 
 @never_cache
 @login_required
-@require_GET
+@require_safe
 def index(request):
     if not can_manage(request.user, Section.FLOW):
         raise PermissionDenied
+    if request.method == "HEAD":
+        # A link check must not provision Drive folders or look up profiles.
+        return HttpResponse()
     profiles, profile_error = {}, ""
     try:
         profiles = oracle_profiles(include_status=True)

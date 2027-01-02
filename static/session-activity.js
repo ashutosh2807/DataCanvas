@@ -7,10 +7,12 @@
     const interval = Math.min(30, Number(sessionAge) / 4) * 1000;
     let nextActivity = 0;
     let pending = false;
-    let expired = false;
+    let stopped = false;
+    const warning = document.getElementById("session-warning");
+    warning.querySelector("button").onclick = () => { warning.hidden = true; };
 
     async function recordActivity(event) {
-        if (!event.isTrusted || document.hidden || expired || pending || Date.now() < nextActivity) return;
+        if (!event.isTrusted || document.hidden || stopped || pending || Date.now() < nextActivity) return;
         pending = true;
         nextActivity = Date.now() + interval;
         try {
@@ -20,7 +22,15 @@
                 headers: { "X-CSRFToken": token },
                 keepalive: true,
             });
-            expired = response.status === 401 || response.status === 403;
+            if ([401, 403, 405].includes(response.status)) {
+                stopped = true;
+                const requestId = response.headers.get("X-DataCanvas-Request-ID");
+                const problem = response.status === 405
+                    ? "Session renewal was blocked (HTTP 405). Save your work and contact your administrator."
+                    : "Your sign-in may have expired. Copy unsaved edits before reloading this page.";
+                warning.querySelector("span").textContent = problem + (requestId ? " Request ID " + requestId : "");
+                warning.hidden = false;
+            }
         } finally {
             pending = false;
         }

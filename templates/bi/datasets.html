@@ -33,6 +33,7 @@
                 <div id="ds-job" role="status" hidden></div>
                 <div class="ds-row" id="ds-pager">
                     <strong class="ds-grow" id="ds-range"></strong>
+                    <div id="ds-column-pages" class="bi-column-pages" hidden></div>
                     <select id="ds-limit" aria-label="Rows per page">
                         <option value="25">25 rows</option>
                         <option value="100" selected>100 rows</option>
@@ -129,7 +130,7 @@
                         <div id="ds-computed-rows"></div>
                     </section>
                     <section id="ds-columns" hidden>
-                        <div class="ds-row">
+                        <div class="ds-row bi-column-actions" id="ds-column-actions">
                             <h4 class="ds-grow" id="ds-column-count">Columns</h4>
                             <input id="ds-column-search" type="search" aria-label="Find columns" placeholder="Find columns">
                         </div>

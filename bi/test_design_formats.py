@@ -38,8 +38,10 @@ class DesignFormatsTests(SimpleTestCase):
             "sheetNames": ["One", "Two"],
             "datasetRefs": [{"title": "Same", "sheet": i} for i in range(2)],
         })
-        for ref in ('{DATASET["Same"].A1}', '{SHEET["Deleted"].A1}', '{ZZ1}'):
+        for ref in ('{DATASET["Same"].A1}', '{SHEET["Deleted"].A1}', '{ALM1}'):
             self.assertEqual(printing._label(ref, {}, None, 1, resolve=resolver), "#REF!")
+        wide = cell_refs.resolver([[[None]*999 + ["Balance"]]], {})
+        self.assertEqual(printing._label("{ALL1}", {}, None, 1, resolve=wide), "Balance")
         self.assertEqual(printing._label('{SHEET["Two"].A1}', {}, None, 1, resolve=resolver), "")
         self.assertEqual(printing._label("{A1}", {"a1": "bind"}, None, 1, resolve=resolver), "bind")
         with self.assertRaises(ValidationError):

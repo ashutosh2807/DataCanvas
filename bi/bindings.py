@@ -35,8 +35,11 @@ def independent(items, ids):
 
 
 def address(row, col):
-    high, low = divmod(col - 1, 26)
-    return (chr(64 + high) if high else "") + chr(65 + low) + str(row)
+    label = ""
+    while col > 0:
+        col, digit = divmod(col - 1, 26)
+        label = chr(65 + digit) + label
+    return label + str(row)
 
 
 def catalog(data, book):
@@ -87,7 +90,7 @@ def rect(spec):
     if spec.get("cell"):
         r, c = workbook.cell_position(spec["cell"])
         return r-1, c-1, r, c
-    return 0, 0, 10001, 100
+    return 0, 0, 10001, workbook.MAX_COLUMNS
 
 
 def redact(result, item, denied):
@@ -114,7 +117,7 @@ def redact(result, item, denied):
             row, col = workbook.cell_position(block["anchor"])
             rule = item.visibility[key]
             regions.append((sheet, row-1, col-1, row+rule.get("height", block.get("limit", 100)+1),
-                            col-1+rule.get("width", 100)))
+                            col-1+rule.get("width", workbook.MAX_COLUMNS)))
     book = result["book"]
     for index, tab in enumerate(book.get("sheets", [])):
         tab["blocks"] = [b for b in tab["blocks"] if not b.get("_hidden")]

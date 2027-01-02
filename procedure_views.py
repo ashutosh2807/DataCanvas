@@ -9,7 +9,7 @@ from django.core.exceptions import PermissionDenied, RequestDataTooBig
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_POST, require_safe
 
 from etl.oracle import OracleConfigurationError, OracleOperationError, oracle_profiles, _open_profile
 from etl.procedure_catalog_cache import load_procedure_snapshot, _resolve_profile
@@ -37,7 +37,7 @@ def procedure_admin(view):
 
 
 @procedure_admin
-@require_GET
+@require_safe
 @never_cache
 def procedure_workbench(request):
     drive_file = request.GET.get("file", "")

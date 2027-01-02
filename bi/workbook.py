@@ -7,13 +7,17 @@ import re
 from django.core.exceptions import ValidationError
 
 
+MAX_COLUMNS = 1000
+MAX_DATA_CELLS = 100_000
+
+
 def check_size(value, limit):
     if len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()) > limit:
         raise ValidationError("This report is too large. Reduce the number of rows or edits.")
 
 
 def cell_position(address):
-    match = re.fullmatch(r"([A-Z]{1,2})([1-9][0-9]{0,4})", address)
+    match = re.fullmatch(r"([A-Z]{1,3})([1-9][0-9]{0,4})", address)
     if not match:
         raise ValidationError("Invalid cell address.")
     col = 0
@@ -23,8 +27,11 @@ def cell_position(address):
 
 
 def check_shape(rows, cols):
-    if not 1 <= rows <= 10001 or not 1 <= cols <= 100 or (rows - 1) * cols > 100000:
-        raise ValidationError("The workbook exceeds 10,000 data rows, 100 columns or 100,000 data cells.")
+    if not 1 <= rows <= 10001 or not 1 <= cols <= MAX_COLUMNS or (rows - 1) * cols > MAX_DATA_CELLS:
+        raise ValidationError(
+            f"Use up to 10,000 data rows, {MAX_COLUMNS:,} columns and {MAX_DATA_CELLS:,} data cells per sheet. "
+            "For larger results, create a dataset and insert selected columns or browse rows in batches."
+        )
 
 
 def check_value(value):

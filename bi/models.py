@@ -108,4 +108,37 @@ class PersonalView(models.Model):
         ]
 
 
+class PDFExport(models.Model):
+    """A private, expiring PDF job. Workbook contents stay out of the queue table."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    report = models.ForeignKey(Report, null=True, on_delete=models.CASCADE)
+    view = models.ForeignKey(PersonalView, null=True, on_delete=models.CASCADE)
+    version = models.PositiveIntegerField(null=True)
+    access_key = models.CharField(max_length=64)
+    name = models.CharField(max_length=120)
+    status = models.CharField(max_length=10, default="queued")
+    pages = models.PositiveIntegerField(default=0)
+    error = models.CharField(max_length=400, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    updated = models.DateTimeField(auto_now=True, db_index=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["status", "created"], name="bi_pdf_queue")]
+
+    @property
+    def path(self):
+        from pathlib import Path
+        return Path(settings.ETL_ARTIFACT_ROOT) / "bi-pdfs" / (self.pk.hex + ".pdf")
+
+
+@receiver(models.signals.post_delete, sender=PDFExport)
+def drop_pdf(sender, instance, **kwargs):
+    from django.db import transaction
+    from .pdf_exports import discard
+    # Django clears the deleted object's pk before the outer transaction commits.
+    key = instance.pk
+    transaction.on_commit(lambda: discard(PDFExport(pk=key)), robust=True)
+
+
 from .dataset_models import Dataset, DatasetGrant, DatasetVersion  # noqa: E402,F401

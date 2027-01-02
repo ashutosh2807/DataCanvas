@@ -538,11 +538,12 @@
     const options = names => names.map(name => new Option(name, name));
 
     function choices(id, columns, selected) {
+        const selectedNames = new Set(selected);
         $(id).replaceChildren(...columns.map(name => {
             const label = document.createElement("label"), input = document.createElement("input");
             input.type = "checkbox";
             input.value = name;
-            input.checked = selected.includes(name);
+            input.checked = selectedNames.has(name);
             label.className = "book-check";
             label.append(input, name);
             return label;
@@ -552,16 +553,39 @@
     function positionHint() {
         const address = $("anchor").value.trim().toUpperCase();
         const cell = grid.parse(address);
+        const width = checked("columns").length;
+        const max = $("mode").value === "rows" ? rowLimit(address, width) : 1000;
+        const limit = $("limit");
+        if (limit.valueAsNumber === Number(limit.max) && !limit.dataset.manual || limit.valueAsNumber > max)
+            limit.value = max;
+        limit.max = max;
         $("position").textContent = cell && cell.row < 10000
             ? "Title at " + address + " · Headers at " + grid.address(cell.row + 1, cell.col)
-                + " · Up to 1,000 result rows per table."
-            : "Enter a cell between A1 and CV10000 and leave room for your data.";
-        $("columns-title").textContent = "Columns · " + checked("columns").length + " selected";
+                + " · Up to " + max.toLocaleString() + " rows per batch for this selection."
+            : "Enter a cell between A1 and " + grid.address(9999, grid.maxColumns - 1) + " and leave room for your data.";
+        $("columns-title").textContent = "Columns · " + width + " selected";
     }
+    $("limit").oninput = () => { $("limit").dataset.manual = "1"; };
     $("anchor").oninput = $("columns").onchange = positionHint;
+    for (const [field, list] of [["column-search","columns"], ["group-search","group"]]) {
+        $(field).oninput = () => {
+            const term = $(field).value.trim().toLowerCase();
+            let matches = 0;
+            for (const label of $(list).children) {
+                label.hidden = !label.textContent.toLowerCase().includes(term);
+                if (!label.hidden) matches++;
+            }
+            if (list === "columns") {
+                $("select-all").textContent = term ? "Select matches (" + matches + ")" : "Select all";
+                $("select-none").textContent = term ? "Clear matches" : "Clear selection";
+                $("select-all").disabled = $("select-none").disabled = !matches;
+            }
+        };
+        $(field).onkeydown = event => { if (event.key === "Enter") event.preventDefault(); };
+    }
     for (const option of ["all", "none"]) {
         $("select-" + option).onclick = () => {
-            for (const input of $("columns").querySelectorAll("input")) input.checked = option === "all";
+            for (const input of $("columns").querySelectorAll("label:not([hidden]) input")) input.checked = option === "all";
             positionHint();
         };
     }
@@ -599,13 +623,17 @@
         if (pivot && !$("aggregation").value) $("aggregation").value = "count";
         $("value").disabled = !$("aggregation").value;
         $("value").firstElementChild.textContent = $("aggregation").value === "count" ? "All rows" : "Choose a column";
+        positionHint();
     }
     $("mode").onchange = $("aggregation").onchange = mode;
 
     function populate(config = {}) {
         const item = dataset(), columns = item.columns;
         $("title").value = config.title ?? item.name;
-        $("limit").value = config.limit || rowLimit($("anchor").value, columns.length);
+        const limit = $("limit");
+        limit.max = 1000;
+        limit.value = config.limit || 1000;
+        limit.dataset.manual = config.limit ? "1" : "";
         $("offset").value = (config.offset || 0) + 1;
         $("paged").checked = !!config.paged;
         $("mode").value = config.pivot ? "pivot" : config.aggregation || config.group?.length ? "group" : "rows";
@@ -617,12 +645,15 @@
         $("distinct").checked = Boolean(config.distinct);
         choices("columns", columns, config.columns || columns);
         choices("group", columns, config.group || []);
-        $("rows").querySelector("details").open = false;
+        for (const field of ["column-search", "group-search"]) {
+            $(field).value = "";
+            $(field).oninput();
+        }
+        $("rows").querySelector("details").open = columns.length > 100;
         $("filters").replaceChildren();
         for (const filter of config.filters || []) addFilter(filter);
         $("description").textContent = (item.total == null ? "Visible rows" : item.total.toLocaleString() + " source rows")
             + " · " + columns.length + " columns · Filters and summaries run before the row limit.";
-        positionHint();
         mode();
     }
     $("source").onchange = () => populate();
@@ -685,7 +716,8 @@
         // When entering from Data the cursor often still points to the last
         // inserted table. Start beside the used area, or underneath if wider.
         const next = values[0].length + 1;
-        if (next + item.columns.length <= 100) return grid.address(0, next);
+        if (next + item.columns.length <= grid.maxColumns && (values.length - 1) * (next + item.columns.length) <= 100000)
+            return grid.address(0, next);
         return values.length < 9999 ? grid.address(values.length + 1, 0) : address;
     }
 
@@ -842,7 +874,7 @@
         const height = new Set(rows.map(row => JSON.stringify(dimensions.map(c => key(row[c]))))).size;
         const width = pivotMode ? new Set(rows.map(row => key(row[split]))).size : 1;
         const cells = width * height;
-        if (width + dimensions.length > 100 || cells > 1000 ||
+        if (width + dimensions.length > grid.maxColumns || cells > 1000 ||
             cells * (bottom - top) * (fields.length + dimensions.length + 2) > 1500000) {
             throw new Error("Too many groups for a live worksheet. Choose fewer categories or use Insert dataset to summarize on the server.");
         }

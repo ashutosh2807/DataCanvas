@@ -4,7 +4,10 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, suppress
 from copy import deepcopy
 import json
+import logging
+import os
 from pathlib import Path
+import shutil
 import subprocess
 from uuid import UUID
 
@@ -153,9 +156,9 @@ def resolve_book(item, book, viewer, scope=None, *, saving=False, personal=False
                     or any(type(n) is not int or not 1 <= n <= 2**53-1 for n in target.values())):
                 raise ValidationError("Enter a valid data batch.")
             batch = target["batch"]
-            query["offset"] = query.get("offset", 0) + (batch-1)*query.get("limit", 100)
         try:
-            page = read_dataset(principal, query, reuse=True, viewer=viewer, scope=scope or None)
+            page = read_dataset(principal, query, reuse=True, viewer=viewer, scope=scope or None,
+                                window=(block["anchor"], batch))
             if target and page["version"] != target["version"]:
                 raise SnapshotChanged
             # A refresh can finish between requests for two tables bound to
@@ -171,6 +174,8 @@ def resolve_book(item, book, viewer, scope=None, *, saving=False, personal=False
             if size > 8 * 1024**2:
                 raise ValidationError("Reduce the number of rows in the workbook blocks.")
             block.update(data=matrix, total=page["total"], version=page["version"])
+            if "limit" in page and page["limit"] != block.get("limit", 100):
+                block["limit"] = page["limit"]
             if viewer.pk == item.owner_id and "datasetName" in page:
                 block["datasetName"] = page["datasetName"]
             if batch > 1:
@@ -275,9 +280,9 @@ def restrict_edits(result):
         }
 
 
-def _linked_values(data, blocks):
+def _linked_values(data, blocks, cells=None):
     """Lay out literal tables exactly as on the sheet without starting a formula engine."""
-    if not blocks:
+    if not blocks and not cells:
         return data
     grid = [list(row) for row in data]
     for block in blocks:
@@ -291,11 +296,53 @@ def _linked_values(data, blocks):
             if len(line) < end:
                 line.extend([None] * (end - len(line)))
             line[col - 1:col - 1 + len(values)] = values
+    for address, value in (cells or {}).items():
+        row, col = workbook.cell_position(address)
+        while len(grid) < row:
+            grid.append([])
+        line = grid[row-1]
+        if len(line) < col:
+            line.extend([None] * (col - len(line)))
+        line[col-1] = value
     return grid
 
 
-_NODE = ["node", "--max-old-space-size=256", str(Path(__file__).with_name("present.cjs"))]
-_RENDER_TIMEOUT = 12
+def _plain_value(value):
+    # Leave dates, numbers typed as text, quoted strings, booleans typed as
+    # text, parameter substitutions and formulas to the spreadsheet parser.
+    if not isinstance(value, str):
+        return value is not None
+    return (bool(value) and value[0].isalpha() and value.casefold().strip() not in ("true", "false")
+            and all(ch.isalpha() or ch in " _" for ch in value))
+
+
+def _node_executable():
+    configured = os.environ.get("DATACANVAS_NODE", "").strip()
+    if configured:
+        return configured
+    found = shutil.which("node")
+    if found:
+        return found
+    # Windows services can inherit a different PATH than the installer.
+    if os.name == "nt":
+        for key in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"):
+            if os.environ.get(key):
+                path = Path(os.environ[key]) / "nodejs" / "node.exe"
+                if path.is_file():
+                    return str(path)
+    return "node"
+
+
+logger = logging.getLogger(__name__)
+_NODE = [_node_executable(), "--max-old-space-size=256", str(Path(__file__).with_name("present.cjs"))]
+_RENDER_TIMEOUT = 30
+_RENDER_ERRORS = {
+    "assets": "The server could not load the BI formula engine. Run manage.py check_bi_runtime.",
+    "range": "A formula expands beyond the worksheet limit. Reduce the result to 100,000 data cells per sheet.",
+    "parameters": "Report parameters expand to too much text. Shorten the values or use fewer parameter cells.",
+    "workbook": "The spreadsheet engine could not calculate this workbook. Check sheet names and formula ranges.",
+    "output": "The calculated workbook is too large. Choose a smaller batch or fewer columns.",
+}
 
 
 @contextmanager
@@ -341,16 +388,35 @@ def matrices(result, *, renderer=None):
         return [inputs["data"]]
     if any("error" in block for block in blocks(inputs["book"])):
         raise ValidationError("A data block is unavailable. Ask the report owner to check its access.")
-    tabs = inputs["book"].get("sheets", [])
-    if tabs and not inputs["sheet"].get("cells") and not any(tab.get("sheet", {}).get("cells") for tab in tabs[1:]):
+    tabs = inputs["book"].get("sheets") or [{"blocks": []}]
+    edits = [(tab.get("sheet", {}) if i else inputs["sheet"]).get("cells", {})
+             for i, tab in enumerate(tabs)]
+    if all(_plain_value(v) for cells in edits for v in cells.values()):
         # Even modest result windows can contain 100,000 cells per sheet.
-        # With no edits or formulas, skip JSON copies and graph construction.
-        return [_linked_values(inputs["data"] if not i else [], tab["blocks"]) for i, tab in enumerate(tabs)]
+        # Literal values need neither JSON copies nor a formula graph.
+        return [_linked_values(inputs["data"] if not i else [], tab["blocks"], edits[i]) for i, tab in enumerate(tabs)]
     try:
-        payload = json.dumps(inputs, allow_nan=False).encode()
+        payload = json.dumps(inputs, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
         if renderer:
-            return json.loads(renderer(payload))
-        return json.loads(subprocess.run(_NODE, input=payload, capture_output=True,
-                                         check=True, timeout=_RENDER_TIMEOUT).stdout)
-    except (OSError, subprocess.SubprocessError, ValueError):
-        raise ValidationError("Could not render this workbook. Check the report and the server’s Node.js runtime.") from None
+            response = renderer(payload)
+        else:
+            response = subprocess.run(_NODE, input=payload, capture_output=True,
+                                      check=True, timeout=_RENDER_TIMEOUT).stdout
+        output = json.loads(response)
+        if isinstance(output, dict) and output.get("error") in _RENDER_ERRORS:
+            raise ValidationError(_RENDER_ERRORS[output["error"]])
+        if not isinstance(output, list) or len(output) != len(tabs):
+            raise ValueError("Unexpected engine output")
+        return output
+    except FileNotFoundError:
+        raise ValidationError("Node.js was not found. Install Node.js 20+ or set DATACANVAS_NODE on the server.") from None
+    except PermissionError:
+        raise ValidationError("The service account cannot run Node.js. Check the executable permissions.") from None
+    except (TimeoutError, subprocess.TimeoutExpired):
+        raise ValidationError("Workbook calculation timed out. Reduce the batch size or simplify the formulas.") from None
+    except (OSError, subprocess.SubprocessError, ValueError) as error:
+        # Never put cell values, the original workbook or raw engine output in logs.
+        logger.warning("BI calculation failure %s (exit %s)", type(error).__name__, getattr(error, "returncode", "-"))
+        if isinstance(error, subprocess.CalledProcessError) and b"heap out of memory" in (error.stderr or b"").lower():
+            raise ValidationError(_RENDER_ERRORS["output"]) from None
+        raise ValidationError("Workbook calculation stopped unexpectedly. Run manage.py check_bi_runtime on the server.") from None

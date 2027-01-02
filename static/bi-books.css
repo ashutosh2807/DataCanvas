@@ -200,6 +200,7 @@
 #bi-sheet .book-check input { margin: 0; accent-color: var(--blue); }
 #bi-sheet .book-dialog .book-actions { flex-wrap: wrap; }
 #bi-sheet .book-dialog details .book-actions { margin: 8px 0; }
+#bi-sheet .book-dialog #book-column-search { flex:1 1 145px; }
 #bi-sheet .book-dialog form > .book-actions {
     justify-content: flex-end;
     border-top: 1px solid var(--line);

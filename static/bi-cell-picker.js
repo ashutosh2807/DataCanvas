@@ -8,7 +8,7 @@ window.BIReportCell = (() => {
         dialog.innerHTML='<form><h2 id="bc-title">Insert workbook cell</h2>'+
             '<p>Choose a cell to keep its value linked to this report.</p>'+
             '<div class="bc-grid"><label>Worksheet<select id="bc-tab"></select></label>'+
-            '<label>Cell<input id="bc-cell" maxlength="7" placeholder="C11" autocomplete="off" required></label></div>'+
+            '<label>Cell<input id="bc-cell" maxlength="8" placeholder="C11" autocomplete="off" required></label></div>'+
             '<output id="bc-value" aria-live="polite"></output>'+
             '<h3>Typed values and formulas</h3><div id="bc-list"></div>'+
             '<footer><button type="button" id="bc-cancel">Cancel</button><button type="submit" id="bc-add">Insert cell</button></footer></form>';
@@ -81,7 +81,7 @@ window.BIReportCell = (() => {
     function rename(layout,{from,to}) {
         if(!layout) return false;
         let changed=false;
-        const ref=/\{\s*SHEET\s*\[\s*("(?:[^"\\\r\n]|\\.){1,512}")\s*\]\s*\.\s*([A-Z]{1,2}[1-9][0-9]{0,4})\s*\}/gi;
+        const ref=/\{\s*SHEET\s*\[\s*("(?:[^"\\\r\n]|\\.){1,512}")\s*\]\s*\.\s*([A-Z]{1,3}[1-9][0-9]{0,4})\s*\}/gi;
         function update(item,key) {
             if(typeof item?.[key]!=="string") return;
             const next=item[key].replace(ref,(all,caption,cell)=>{

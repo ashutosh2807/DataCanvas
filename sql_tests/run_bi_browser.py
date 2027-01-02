@@ -39,10 +39,12 @@ def main():
     suite = parser.add_mutually_exclusive_group()
     suite.add_argument("--studio", action="store_true", help="Test the four layers with a large synthetic ledger")
     suite.add_argument("--design", action="store_true", help="Test multipage authoring and inline editing")
+    suite.add_argument("--pdf", action="store_true", help="Test background PDF export of a 620-page report")
     suite.add_argument("--charts", action="store_true", help="Test chart bindings, hover and preview")
     suite.add_argument("--layouts", action="store_true", help="Test reusable layouts and grouped headings")
     suite.add_argument("--shell", action="store_true", help="Test public pages, sign-in and workspace navigation")
     suite.add_argument("--data", action="store_true", help="Test source tracing and visual relationships")
+    suite.add_argument("--wide", action="store_true", help="Test a 1,000-column dataset in Data and Workbook")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="datacanvas-bi-browser-") as directory:
         root = Path(directory).resolve()
@@ -74,6 +76,15 @@ def main():
         member = get_user_model().objects.create_user("staff", password=password)
         issue_assignment(owner, user=member, section=Section.BI, role=Role.MEMBER)
         WorkspaceAssignment.objects.create(member=member, supervisor=owner)
+        if args.wide:
+            from bi import ingest
+            from bi.datasets import create_dataset
+            data = [["REPORT_DATE", *(f"FIELD{i}" for i in range(2, 1000)), "BALANCE"]]
+            for i in range(100):
+                data.append(["2026-12-28", *range(2, 1000), 500 - i])
+            create_dataset(owner, {"name": "R9HOLD", "source": {"kind": "matrix", "data": data}})
+            ingest.available_profiles = lambda user: [{"id": "demo", "name": "Demo · Sample data"}]
+            ingest.query = lambda user, source: data[:6]
         if args.studio or args.data:
             prepare_studio(owner, large=args.studio)
             # Isolate browser tests from any real Oracle profiles on this computer.
@@ -84,6 +95,8 @@ def main():
         env = dict(os.environ, DATACANVAS_PROCEDURE_TEST_USER=owner.username,
                    DATACANVAS_PROCEDURE_TEST_PASSWORD=password, DATACANVAS_BI_READER=member.username)
         env.pop("BI_SHOTS", None)
+        if args.pdf:
+            env["DATACANVAS_BI_PDF"] = str(root / "large-report.pdf")
         if args.design:
             import xlsxwriter
             from zipfile import ZipFile
@@ -104,32 +117,62 @@ def main():
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             stopped = threading.Event()
-            def daily_worker():
-                from bi import periods
+            def report_worker():
+                if args.pdf:
+                    from bi import pdf_exports as queue
+                else:
+                    from bi import periods as queue
+                first = True
                 try:
                     while not stopped.wait(.25):
-                        if key := periods.claim():
-                            periods.process(key)
+                        if key := queue.claim():
+                            # Keep the first job active while Chrome checks that
+                            # switching layers remains possible during export.
+                            if args.pdf and first:
+                                first = False
+                                if stopped.wait(3):
+                                    break
+                            queue.process(key)
                 finally:
                     connections.close_all()
-            if args.studio:
-                worker = threading.Thread(target=daily_worker)
+            if args.studio or args.pdf:
+                worker = threading.Thread(target=report_worker)
                 worker.start()
             try:
                 test = ("browser_bi_studio.test.cjs" if args.studio else
+                        "browser_bi_pdf.test.cjs" if args.pdf else
                         "browser_bi_charts.test.cjs" if args.charts else
                         "browser_workspace_shell.test.cjs" if args.shell else
                         "browser_bi_layouts.test.cjs" if args.layouts else
                         "browser_bi_data.test.cjs" if args.data else
+                        "browser_bi_wide.test.cjs" if args.wide else
                         "browser_bi_design.test.cjs" if args.design else "browser_bi.test.cjs")
                 result = subprocess.run(["node", "--test", "sql_tests/" + test], env=env)
             finally:
                 stopped.set()
-                if args.studio:
+                if args.studio or args.pdf:
                     worker.join()
                 server.shutdown()
                 thread.join()
+            if args.pdf and result.returncode == 0:
+                verify_large_pdf(env["DATACANVAS_BI_PDF"])
             return result.returncode
+
+
+def verify_large_pdf(path):
+    import pypdfium2
+    with pypdfium2.PdfDocument(path) as pdf:
+        if len(pdf) != 620:
+            raise AssertionError(f"Expected 620 pages in the browser download, found {len(pdf)}")
+        for number, page in enumerate(pdf, 1):
+            text = page.get_textpage()
+            try:
+                if f"BR{number:04d}" not in text.get_text_bounded():
+                    raise AssertionError(f"Missing record on downloaded page {number}")
+            finally:
+                text.close()
+                page.close()
+    print("Verified all 620 pages of the browser download.")
 
 
 def sample_query(user, source):

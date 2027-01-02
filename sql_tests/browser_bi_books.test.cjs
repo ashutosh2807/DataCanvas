@@ -317,9 +317,9 @@ test("BI workbook keeps good blocks and edits during refresh, can repair overlap
     await page.locator(".book-block.has-error").first().getByText("Edit").click();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.ok(await page.locator("#book-dialog").evaluate(el => el.scrollWidth <= el.clientWidth));
-    await page.fill("#book-anchor", "CV10000");
+    await page.fill("#book-anchor", "ALL10000");
     await page.click("#book-submit");
-    assert.match(await page.innerText("#book-dialog .bi-error"), /100 columns/);
+    assert.match(await page.innerText("#book-dialog .bi-error"), /1,000 columns/);
     await page.fill("#book-anchor", "C7");
     await page.click("#book-submit");
     await page.waitForSelector("#book-dialog", { state: "hidden" });

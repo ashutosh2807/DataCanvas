@@ -96,3 +96,28 @@
     #br-pages-group { order:4; }
     #br-scale { order:5; }
 }
+#bi-app .bi-toolbar #bi-pdf-toggle { width:auto; white-space:nowrap; border-color:var(--bar-border); }
+#bi-app #bi-pdf-toggle[aria-expanded=true] { background:var(--bar-hover); }
+#bi-pdf-count { padding:0 5px; border-radius:4px; background:var(--bar-ink); color:var(--bi-bar); font-size:11px; }
+#bi-pdf-toggle.bpdf-working svg { display:none; }
+#bi-pdf-toggle.bpdf-working::before {
+    content:""; width:12px; height:12px; border:2px solid; border-right-color:transparent;
+    border-radius:50%; animation:bi-spin .9s linear infinite;
+}
+#bi-app #bi-pdf-tray {
+    position:absolute; top:calc(100% + 4px); right:8px; z-index:6; width:min(364px,94vw);
+    display:flex; flex-direction:column; background:var(--surface); color:var(--ink);
+    box-shadow:0 6px 24px #11223836; border:1px solid var(--line); border-radius:8px;
+    white-space:normal; font-size:13px;
+}
+#bi-pdf-tray .bpdf-title { display:flex; align-items:center; justify-content:space-between; padding:7px 14px; font-size:15px; }
+#bi-app #bi-pdf-close { font-size:19px; background:transparent; border:0; padding:0 6px; }
+#bi-pdf-jobs { overflow:auto; max-height:50dvh; }
+#bi-pdf-jobs section { border-top:1px solid var(--line); padding:12px 14px; display:grid; gap:4px; overflow-wrap:anywhere; }
+#bi-pdf-jobs section>div { display:flex; align-items:center; gap:8px; margin-top:4px; }
+#bi-pdf-jobs small,#bi-pdf-info { font-size:12px; color:var(--muted); }
+#bi-pdf-info { padding:10px 14px; background:var(--surface-soft); border-top:1px solid var(--line); border-radius:0 0 8px 8px; }
+#bi-app #bi-pdf-jobs :is(a,button) { font-size:12px; font-weight:600; padding:6px 10px; border-radius:4px; }
+#bi-app #bi-pdf-jobs a { background:#185abd; color:white; text-decoration:none; }
+#bi-app #bi-pdf-jobs a:hover { background:#134a99; }
+#bi-pdf-jobs [data-status=failed] small { color:var(--danger,#bd3350); }

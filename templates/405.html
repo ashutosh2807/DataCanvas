@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Request unavailable · DATACanvas{% endblock %}
+
+{% block content %}
+<section class="workspace-shell">
+    <div class="workspace-intro">
+        <div>
+            <div class="eyebrow">HTTP 405</div>
+            <h1>This page couldn’t accept the request</h1>
+            <p>Open the workspace and try the action again. If this keeps happening, give your administrator this request ID.</p>
+            <code>{{ request_id }}</code>
+        </div>
+        <a class="button" href="{{ destination }}">Open workspace</a>
+    </div>
+</section>
+{% endblock %}

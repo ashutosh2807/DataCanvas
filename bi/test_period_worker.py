@@ -36,8 +36,29 @@ class PeriodWorkerTests(SimpleTestCase):
     def test_stalled_formula_is_terminated(self):
         slow = [sys.executable, "-c", "import time; time.sleep(30)"]
         with patch.object(reporting, "_NODE", slow), patch.object(reporting, "_RENDER_TIMEOUT", 0.2):
-            with self.assertRaises(ValidationError), reporting.period_renderer() as renderer:
+            with self.assertRaisesMessage(ValidationError, "timed out"), reporting.period_renderer() as renderer:
                 reporting.matrices({"book": {}, "sheet": {"cells": {"A1": "=1"}}, "data": [[]]}, renderer=renderer)
+
+    def test_static_edits_work_even_if_service_account_cannot_start_node(self):
+        report = {"book": {}, "data": [["Name"], ["Employee"]], "sheet": {"cells": {"B1": "Total", "B2": 35}}}
+        with patch.object(reporting, "_NODE", [str(self.root / "missing-node")]):
+            self.assertEqual(reporting.matrices(report), [[["Name", "Total"], ["Employee", 35]]])
+            report["sheet"]["cells"]["B2"] = "=5*7"
+            with self.assertRaisesMessage(ValidationError, "DATACANVAS_NODE"):
+                reporting.matrices(report)
+            with reporting.period_renderer() as renderer, self.assertRaisesMessage(ValidationError, "DATACANVAS_NODE"):
+                reporting.matrices(report, renderer=renderer)
+
+    def test_formula_at_right_edge_and_parameter_errors_in_both_runtime_modes(self):
+        report = {"book": {}, "data": [["Name"], [12]], "sheet": {"cells": {"ALL2": "=A2*3"}}}
+        with reporting.period_renderer() as renderer:
+            for engine in (None, renderer):
+                self.assertEqual(reporting.matrices(report, renderer=engine)[0][1][999], 36)
+                too_long = dict(report, sheet={"cells": {"B1": ":name " * 10}},
+                                parameterLabels={"name": "x" * 4000})
+                with self.assertRaisesMessage(ValidationError, "parameters expand"):
+                    reporting.matrices(too_long, renderer=engine)
+                self.assertEqual(reporting.matrices(report, renderer=engine)[0][1][999], 36)
 
     def test_scoped_days_keep_date_matching_and_access_predicates(self):
         with datasets._connection(self.path, build=True) as db:

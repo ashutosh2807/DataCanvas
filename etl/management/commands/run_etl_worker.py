@@ -7,7 +7,7 @@ from django.db import OperationalError, close_old_connections
 from django.utils import timezone
 
 from bi.datasets import claim_dataset, heartbeat_datasets, process_dataset
-from bi import periods
+from bi import pdf_exports, periods
 from data_desk.jobs import claim_next as claim_transfer
 from data_desk.jobs import heartbeat as heartbeat_transfers
 from data_desk.jobs import process_job as process_transfer
@@ -29,7 +29,7 @@ def _process(handler, key):
 
 
 class Command(BaseCommand):
-    help = "Process Oracle workflows, metadata, connection checks, Data Desk transfers and BI datasets."
+    help = "Process Oracle workflows, metadata, connection checks, Data Desk transfers, BI datasets and PDF exports."
 
     def add_arguments(self, parser):
         parser.add_argument("--workers", type=int, default=4, help="Concurrent workflow and metadata jobs (default: 4).")
@@ -53,10 +53,12 @@ class Command(BaseCommand):
             ThreadPoolExecutor(max_workers=1, thread_name_prefix="oracle-health") as monitoring,
             ThreadPoolExecutor(max_workers=1, thread_name_prefix="bi-dataset") as datasets,
             ThreadPoolExecutor(max_workers=1, thread_name_prefix="bi-period") as reports,
+            ThreadPoolExecutor(max_workers=1, thread_name_prefix="bi-pdf") as pdfs,
         ):
             try:
                 while True:
-                    active = {process_run: [], process_metadata: [], process_transfer: [], process_dataset: [], periods.process: []}
+                    active = {process_run: [], process_metadata: [], process_transfer: [], process_dataset: [],
+                              periods.process: [], pdf_exports.process: []}
                     for future, (handler, job_id) in tuple(running.items()):
                         if future.done():
                             del running[future]
@@ -72,6 +74,7 @@ class Command(BaseCommand):
                             heartbeat_transfers(active[process_transfer])
                             heartbeat_datasets(active[process_dataset], now)
                             periods.maintenance(active[periods.process], now)
+                            pdf_exports.maintenance(active[pdf_exports.process], now)
                             prune_jobs(now)
                             try:
                                 schedule_probes(now)
@@ -116,6 +119,10 @@ class Command(BaseCommand):
                             job = periods.claim()
                             if job:
                                 running[reports.submit(_process, periods.process, job)] = (periods.process, job)
+                        if not active[pdf_exports.process]:
+                            job = pdf_exports.claim()
+                            if job:
+                                running[pdfs.submit(_process, pdf_exports.process, job)] = (pdf_exports.process, job)
                     except OperationalError as error:
                         if "locked" not in str(error).lower():
                             raise

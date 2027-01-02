@@ -5,6 +5,9 @@ from . import views
 app_name = "bi"
 urlpatterns = [
     path("print/", views.print_report, name="print"),
+    path("pdfs/", views.pdf_jobs, name="pdf_jobs"),
+    path("pdfs/<uuid:job_id>/", views.pdf_remove, name="pdf_remove"),
+    path("pdfs/<uuid:job_id>/file/", views.pdf_file, name="pdf_file"),
     path("example/", views.example, name="example"),
     path("datasets/", include("bi.dataset_urls")),
     path("reports/<uuid:report_id>/history/", views.history, name="history"),
